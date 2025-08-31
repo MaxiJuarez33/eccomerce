@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { verifyToken, extractTokenFromHeader } from "../config/jwt";
 import { createError } from "./error.middleware";
 import { supabase } from "../config/supabase";
+import { CacheService, CACHE_TIMES } from "../services/cache.service";
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -26,8 +27,16 @@ export const authenticate = async (
     }
 
     const decoded = verifyToken(token);
-    
-    // 🔥 VALIDACIÓN CRÍTICA: Verificar que el usuario aún existe
+
+    const cacheKey = CacheService.generateKey('user_auth', decoded.id);
+    const cached = CacheService.get<{ id: number; email: string; is_admin: boolean }>(cacheKey);
+
+    if (cached) {
+      req.user = { id: cached.id, email: cached.email, isAdmin: cached.is_admin };
+      return next();
+    }
+
+    // 🔥 VALIDACIÓN CRÍTICA: Verificar que el usuario aún existe (cache miss)
     const { data: user, error } = await supabase
       .from('users')
       .select('id, email, is_admin')
@@ -38,12 +47,10 @@ export const authenticate = async (
       throw createError.unauthorized("User account no longer exists", "USER_NOT_FOUND");
     }
 
-    // Actualizar datos del usuario desde la DB (por si cambió el rol de admin)
-    req.user = {
-      id: user.id,
-      email: user.email,
-      isAdmin: user.is_admin
-    };
+    // Cachear brevemente (3 minutos o menor TTL específico para USER_DATA)
+    CacheService.set(cacheKey, user, CACHE_TIMES.USER_DATA);
+
+    req.user = { id: user.id, email: user.email, isAdmin: user.is_admin };
     
     next();
   } catch (error) {
@@ -83,21 +90,21 @@ export const optionalAuth = async (
 
     if (token) {
       const decoded = verifyToken(token);
-      
-      // Verificar que el usuario aún existe (solo si hay token)
-      const { data: user, error } = await supabase
-        .from('users')
-        .select('id, email, is_admin')
-        .eq('id', decoded.id)
-        .single();
-
-      // Solo asignar usuario si existe y no hay error
-      if (!error && user) {
-        req.user = {
-          id: user.id,
-          email: user.email,
-          isAdmin: user.is_admin
-        };
+      const cacheKey = CacheService.generateKey('user_auth', decoded.id);
+      const cached = CacheService.get<{ id: number; email: string; is_admin: boolean }>(cacheKey);
+      if (cached) {
+        req.user = { id: cached.id, email: cached.email, isAdmin: cached.is_admin };
+      } else {
+        // Verificar que el usuario aún existe (solo si hay token)
+        const { data: user, error } = await supabase
+          .from('users')
+          .select('id, email, is_admin')
+          .eq('id', decoded.id)
+          .single();
+        if (!error && user) {
+          CacheService.set(cacheKey, user, CACHE_TIMES.USER_DATA);
+          req.user = { id: user.id, email: user.email, isAdmin: user.is_admin };
+        }
       }
       // Si el usuario ya no existe, simplemente no asignamos req.user
       // El frontend deberá manejar esto cuando haga requests autenticados

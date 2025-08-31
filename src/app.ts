@@ -208,10 +208,7 @@ app.get("/health", (req, res) => {
 
 // Test endpoint para verificar el body parsing
 app.post("/test-body", (req, res) => {
-  console.log("Test body endpoint:");
-  console.log("Headers:", req.headers);
-  console.log("Content-Type:", req.headers["content-type"]);
-  console.log("Body:", req.body);
+  log.debug("Test body endpoint", { headers: req.headers, contentType: req.headers["content-type"], body: req.body });
 
   res.status(200).json({
     success: true,
@@ -238,7 +235,7 @@ app.use((req, res, next) => {
   const supabaseRoutes = ['/api/auth/register', '/api/auth/login', '/api/auth/me', '/api/products'];
   const isSupabaseRoute = supabaseRoutes.some(route => req.path.startsWith(route));
   if (isSupabaseRoute) {
-    console.log(`🚀 Route ${req.path} using Supabase API directly`);
+  log.debug('Supabase direct route accessed', { path: req.path });
   }
   next();
 });

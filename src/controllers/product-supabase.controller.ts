@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/supabase'; // legacy direct for some ops
+import { supabase } from '../config/supabase'; // legacy direct for some ops (to be removed fully)
 import { productRepository } from '../repositories/product.repository';
 import { createError } from '../middleware/error.middleware';
 import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/product.dto';
 import { ApiResponse } from '../types';
 import { CacheService, CACHE_TIMES } from '../services/cache.service';
+import { log } from '../config/logger';
 
 // Helper function to remove null values from an object
 const removeNullValues = (obj: any): any => {
@@ -54,7 +55,7 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
     });
 
     if (error) {
-      console.error('❌ Supabase query error:', error);
+  log.error('Supabase query error fetching products', { error, module: 'product' });
       throw createError.internal('Error fetching products');
     }    // Process products to include only requested fields and format data
     const processedProducts = products?.map((product: any) => {
@@ -103,7 +104,7 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
     res.locals.cacheHit = false;
     res.json(response);
   } catch (error) {
-    console.error('❌ Error in getProducts:', error);
+  log.error('Error in getProducts handler', { error, module: 'product' });
     throw createError.internal('Error fetching products');
   }
 };
@@ -139,7 +140,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
 
     res.json(response);
   } catch (error) {
-    console.error('❌ Error in getProductById:', error);
+  log.error('Error in getProductById', { error, id, module: 'product' });
     throw error;
   }
 };
@@ -156,247 +157,44 @@ const generateSlug = (name: string): string => {
 
 // Admin functions - now implemented for Supabase
 export const createProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Creating product with Supabase');
-  
-  try {    const {
-      name,
-      description,
-      price,
-      stock_quantity,
-      sku,
-      category_id,
-      is_active = true,
-      power
-    }: CreateProductDto = req.body;
-
-    // Generate slug from name
-    const baseSlug = generateSlug(name);
-
-    // Check if SKU already exists (if provided)
-    if (sku) {
-      const { data: skuCheck, error: skuError } = await supabase
-        .from('products')
-        .select('id')
-        .eq('sku', sku)
-        .single();
-
-      if (skuError && skuError.code !== 'PGRST116') { // PGRST116 = no rows found
-        console.error('❌ Error checking SKU:', skuError);
-        throw createError.internal('Error checking SKU uniqueness');
-      }
-
-      if (skuCheck) {
-        throw createError.conflict('Product with this SKU already exists', 'SKU_EXISTS');
-      }
-    }
-
-    // Make slug unique if necessary
-    let uniqueSlug = baseSlug;
-    let slugCounter = 1;
-    while (true) {
-      const { data: slugCheck, error: slugError } = await supabase
-        .from('products')
-        .select('id')
-        .eq('slug', uniqueSlug)
-        .single();
-
-      if (slugError && slugError.code !== 'PGRST116') {
-        console.error('❌ Error checking slug:', slugError);
-        throw createError.internal('Error checking slug uniqueness');
-      }
-
-      if (!slugCheck) break; // Slug is unique
-      uniqueSlug = `${baseSlug}-${slugCounter}`;
-      slugCounter++;
-    }
-
-    // Create product
-    const { data: product, error: insertError } = await supabase
-      .from('products')
-      .insert({
-        name,
-        slug: uniqueSlug,
-        description,
-        price,
-        stock_quantity,
-        sku,
-        category_id,
-        is_active
-      })
-      .select()
-      .single();    if (insertError) {
-      console.error('❌ Error creating product:', insertError);
-      console.error('❌ Supabase error details:', JSON.stringify(insertError, null, 2));
-      throw createError.internal(`Error creating product: ${insertError.message}`);
-    }
-
-    // 🔧 FIX: Invalidar cache después de crear producto
-    console.log('🧹 Invalidating products cache after create');
+  try {
+    const dto: CreateProductDto = req.body;
+    const product = await productRepository.createProduct(dto);
     CacheService.clearPattern('products');
-
-    const response: ApiResponse<any> = {
-      success: true,
-      message: 'Product created successfully',
-      data: product
-    };
-
+    log.success('Product created', { productId: product.id, module: 'product' });
+    const response: ApiResponse<any> = { success: true, message: 'Product created successfully', data: product };
     res.status(201).json(response);
   } catch (error) {
-    console.error('❌ Error in createProduct:', error);
+    log.error('Error in createProduct', { error, module: 'product' });
     throw error;
   }
 };
 
 export const updateProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Updating product with Supabase');
   const { id } = req.params;
-  
   try {
-    const updateData: UpdateProductDto = req.body;
-
-    // Check if product exists
-    const { data: existingProduct, error: productError } = await supabase
-      .from('products')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (productError || !existingProduct) {
-      console.error('❌ Error finding product:', productError);
-      throw createError.notFound('Product not found', 'PRODUCT_NOT_FOUND');
-    }
-
-    // Generate new slug if name is being updated
-    let slug = existingProduct.slug;
-    if (updateData.name && updateData.name !== existingProduct.name) {
-      const baseSlug = generateSlug(updateData.name);
-      
-      // Make slug unique
-      let uniqueSlug = baseSlug;
-      let slugCounter = 1;
-      while (true) {
-        const { data: slugCheck, error: slugError } = await supabase
-          .from('products')
-          .select('id')
-          .eq('slug', uniqueSlug)
-          .neq('id', id)
-          .single();
-
-        if (slugError && slugError.code !== 'PGRST116') {
-          console.error('❌ Error checking slug:', slugError);
-          throw createError.internal('Error checking slug uniqueness');
-        }
-
-        if (!slugCheck) break;
-        uniqueSlug = `${baseSlug}-${slugCounter}`;
-        slugCounter++;
-      }
-      slug = uniqueSlug;
-    }
-
-    // Check SKU uniqueness if being updated
-    if (updateData.sku && updateData.sku !== existingProduct.sku) {
-      const { data: skuCheck, error: skuError } = await supabase
-        .from('products')
-        .select('id')
-        .eq('sku', updateData.sku)
-        .neq('id', id)
-        .single();
-
-      if (skuError && skuError.code !== 'PGRST116') {
-        console.error('❌ Error checking SKU:', skuError);
-        throw createError.internal('Error checking SKU uniqueness');
-      }
-
-      if (skuCheck) {
-        throw createError.conflict('Product with this SKU already exists', 'SKU_EXISTS');
-      }
-    }
-
-    // Prepare update object
-    const updateObject: any = {
-      ...updateData,
-      updated_at: new Date().toISOString()
-    };
-
-    // Add slug if name was updated
-    if (updateData.name && updateData.name !== existingProduct.name) {
-      updateObject.slug = slug;
-    }
-
-    // Update product
-    const { data: updatedProduct, error: updateError } = await supabase
-      .from('products')
-      .update(updateObject)
-      .eq('id', id)
-      .select()
-      .single();    if (updateError) {
-      console.error('❌ Error updating product:', updateError);
-      throw createError.internal('Error updating product');
-    }    // 🔧 FIX: Invalidar cache después de actualizar producto
-    console.log('🧹 Invalidating products cache after update');
+    const dto: UpdateProductDto = req.body;
+    const updated = await productRepository.updateProduct(id, dto);
     CacheService.clearPattern('products');
-
-    const response: ApiResponse<any> = {
-      success: true,
-      message: 'Product updated successfully',
-      data: updatedProduct
-    };
-
+    log.success('Product updated', { productId: updated.id, module: 'product' });
+    const response: ApiResponse<any> = { success: true, message: 'Product updated successfully', data: updated };
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in updateProduct:', error);
+    log.error('Error in updateProduct', { error, id, module: 'product' });
     throw error;
   }
 };
 
 export const deleteProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Deleting product with Supabase');
   const { id } = req.params;
-  
   try {
-    // Check if product exists
-    const { data: existingProduct, error: productError } = await supabase
-      .from('products')
-      .select('id, name')
-      .eq('id', id)
-      .single();
-
-    if (productError || !existingProduct) {
-      console.error('❌ Product not found for deletion:', productError);
-      throw createError.notFound('Product not found', 'PRODUCT_NOT_FOUND');
-    }
-
-    // Soft delete by setting is_active to false (recommended approach)
-    const { data: deletedProduct, error: deleteError } = await supabase
-      .from('products')
-      .update({ 
-        is_active: false,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', id)
-      .select('id, name')
-      .single();    if (deleteError) {
-      console.error('❌ Error deleting product:', deleteError);
-      throw createError.internal('Error deleting product');
-    }
-
-    // 🔧 FIX: Invalidar cache después de eliminar producto
-    console.log('🧹 Invalidating products cache after delete');
+    const deleted = await productRepository.softDeleteProduct(id);
     CacheService.clearPattern('products');
-
-    const response: ApiResponse<any> = {
-      success: true,
-      message: 'Product deleted successfully',
-      data: {
-        id: deletedProduct.id,
-        name: deletedProduct.name
-      }
-    };
-
+    log.success('Product soft-deleted', { productId: deleted.id, module: 'product' });
+    const response: ApiResponse<any> = { success: true, message: 'Product deleted successfully', data: deleted };
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in deleteProduct:', error);
+    log.error('Error in deleteProduct', { error, id, module: 'product' });
     throw error;
   }
 };

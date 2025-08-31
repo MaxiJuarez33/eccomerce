@@ -5,6 +5,7 @@ import { supabase } from '../../config/supabase';
 import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
 import { getPaymentById, getMerchantOrderById } from '../../config/mercadopago';
 import { getOrderEmailService } from '../../services/email';
+import { log } from '../../config/logger';
 import fs from 'fs';
 import path from 'path';
 
@@ -21,16 +22,16 @@ function logWebhookEvent(event: any, source: string) {
   try {
     // En Railway, usar logs de consola en lugar de archivos para mejor visibilidad
     if (process.env.NODE_ENV === 'production') {
-      console.log(`🔔 WEBHOOK [${source}] ${new Date().toISOString()}:`, JSON.stringify(event, null, 2));
+  log.webhook(`WEBHOOK ${source} event`, { event });
     } else {
       // En desarrollo, mantener los archivos
       const timestamp = new Date().toISOString().replace(/:/g, '-');
       const logFile = path.join(logDir, `webhook-${timestamp}-${source}.json`);
       fs.writeFileSync(logFile, JSON.stringify(event, null, 2));
-      console.log(`Webhook event logged to ${logFile}`);
+      log.webhook('Webhook event logged to file', { logFile });
     }
   } catch (error) {
-    console.error('Error logging webhook event:', error);
+    log.error('Error logging webhook event', { error });
   }
 }
 
@@ -50,7 +51,7 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
   try {
     // Registrar el webhook completo para análisis
     logWebhookEvent(req.body, 'mercadopago');
-    console.log('MercadoPago webhook recibido:', JSON.stringify(req.body, null, 2));
+  log.webhook('MercadoPago webhook raw body', { body: req.body });
     
     // MercadoPago puede enviar diferentes estructuras, verificamos y adaptamos
     let type, data;
@@ -70,19 +71,17 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
       data = { id: req.body.resource.split('/').pop() };
     } else {
       // Log completo para depuración
-      console.error('Formato de webhook no reconocido:', req.body);
-      // Ya respondimos al webhook, así que aquí solo terminamos el procesamiento
-      console.error('Webhook processing aborted: Unrecognized format');
+  log.warn('Formato de webhook no reconocido', { body: req.body });
+  log.warn('Webhook processing aborted: Unrecognized format', {});
       return;
     }
     
-    console.log('Webhook procesado como:', { type, data });
+  log.webhook('Webhook normalized', { type, data });
 
     // Validar que tengamos la información necesaria
     if (!type || !data || !data.id) {
-      console.error('Datos de notificación incompletos:', { type, data });
-      // Ya respondimos al webhook, así que aquí solo terminamos el procesamiento
-      console.error('Webhook processing aborted: Missing notification data');
+  log.warn('Datos de notificación incompletos', { type, data });
+  log.warn('Webhook processing aborted: Missing notification data', {});
       return;
     }    // Obtenemos el procesamiento sin transacciones pesadas de PostgreSQL
     try {
@@ -95,10 +94,10 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
         try {
           // Obtener detalles del pago desde la API de MercadoPago
           payment = await getPaymentById(paymentId);
-          console.log('Payment details:', JSON.stringify(payment, null, 2));
+          log.webhook('Payment details', { payment });
         } catch (error) {
-          console.error(`Error retrieving payment details for ID ${paymentId}:`, error);
-          console.error(`Webhook processing aborted: Error retrieving payment details for ID ${paymentId}`);
+          log.error('Error retrieving payment details', { paymentId, error });
+          log.warn('Webhook processing aborted: error retrieving payment details', { paymentId });
           return;
         }
           
@@ -106,8 +105,8 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
         const orderId = payment.external_reference;
         
         if (!orderId) {
-          console.error('Payment without order reference:', payment);
-          console.error('Webhook processing aborted: Payment does not have order reference');
+          log.warn('Payment without order reference', { payment });
+          log.warn('Webhook processing aborted: missing order reference', {});
           return;
         }
 
@@ -119,8 +118,8 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
           .single();
         
         if (orderError || !orderData) {
-          console.error(`Order with ID ${orderId} not found`);
-          console.error(`Webhook processing aborted: Order with ID ${orderId} not found`);
+          log.warn('Order not found for payment', { orderId, orderError });
+          log.warn('Webhook processing aborted: order not found', { orderId });
           return;
         }
 
@@ -131,21 +130,20 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
           .eq('order_id', orderId);
         
         if (paymentError) {
-          console.error('Error fetching payments:', paymentError);
+          log.error('Error fetching payments', { error: paymentError });
           return;
         }
         
-        console.log(`Found ${dbPayments?.length || 0} payment records for order ${orderId}`);
+  log.webhook('Payment records fetched for order', { count: dbPayments?.length || 0, orderId });
         
         // Verificar si ya procesamos este pago previamente (evitar duplicados)
         const existingPayment = dbPayments?.find((p: any) => p.external_id === paymentId.toString());
         if (existingPayment && existingPayment.status === PaymentStatus.COMPLETED) {
-          console.log(`Payment ${paymentId} already processed and completed. Skipping update.`);
-          console.log('Webhook skipped (payment already completed)');
+          log.info('Payment already completed, skipping', { paymentId, orderId });
           return;
         }
         
-        console.log(`Processing payment ${paymentId} with status ${payment.status}`);
+  log.webhook('Processing payment status', { paymentId, status: payment.status });
 
         // Actualizar según el estado del pago
         switch (payment.status) {          case 'approved':
@@ -169,10 +167,8 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
               })
               .eq('id', orderId);
             
-            console.log(`Order ${orderId} and payment updated to COMPLETED`);
-            
-            // Enviar email de confirmación de pago
-            console.log(`📧 Sending payment confirmation email for order ${orderId}`);
+            log.success('Order and payment updated to COMPLETED', { orderId });
+            log.email('Sending payment confirmation email', { orderId });
             sendPaymentConfirmationEmail(orderId);
             
             break;
@@ -188,7 +184,7 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
                 payment_data: payment
               })
               .eq('order_id', orderId);
-            console.log(`Order ${orderId} payment updated to FAILED`);
+            log.warn('Payment updated to FAILED', { orderId });
             break;
             
           case 'in_process':
@@ -202,14 +198,14 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
                 payment_data: payment
               })
               .eq('order_id', orderId);
-            console.log(`Order ${orderId} payment updated to PROCESSING`);            break;
+            log.info('Payment updated to PROCESSING', { orderId });            break;
             
           default:
-            console.log(`Unhandled payment status: ${payment.status}`);        }
+            log.warn('Unhandled payment status', { status: payment.status });        }
       } else if (type === 'merchant_order') {
         // Procesar órdenes de comercio (se reciben cuando un pago está completo)
         const merchantOrderId = data.id;
-        console.log(`✅ Processing merchant_order event for ID: ${merchantOrderId}`);
+  log.webhook('Processing merchant_order', { merchantOrderId });
         
         // Implementar un mecanismo de timeout sencillo sin race conditions
         let merchantOrder;
@@ -226,12 +222,11 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
           // Reactivamos la escritura a disco ya que nodemon está configurado para ignorar estos directorios
           const webhookLogFile = path.join(logDir, `merchant-order-${merchantOrderId}-${new Date().toISOString().replace(/:/g, '-')}.json`);
           fs.writeFileSync(webhookLogFile, JSON.stringify(merchantOrder, null, 2));
-          console.log(`Merchant order details saved to ${webhookLogFile}`);
-          
-          console.log('Merchant order details:', JSON.stringify(merchantOrder, null, 2));
+          log.webhook('Merchant order details saved', { merchantOrderId, webhookLogFile });
+          log.webhook('Merchant order details', { merchantOrder });
         } catch (error) {
-          console.error(`Error retrieving merchant order details for ID ${merchantOrderId}:`, error);
-          console.error('Webhook processing aborted: Error retrieving merchant order details');
+          log.error('Error retrieving merchant order details', { merchantOrderId, error });
+          log.warn('Webhook processing aborted: error retrieving merchant order details', { merchantOrderId });
           return;
         }
         
@@ -239,8 +234,8 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
         const orderId = merchantOrder.external_reference;
         
         if (!orderId) {
-          console.error('Merchant order without order reference:', merchantOrder);
-          console.error('Webhook processing aborted: Merchant order does not have order reference');
+          log.warn('Merchant order without order reference', { merchantOrder });
+          log.warn('Webhook aborted: merchant order missing order reference', {});
           return;
         }
           // Si todos los pagos están aprobados, confirmar la orden
@@ -267,33 +262,28 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
               })
               .eq('order_id', orderId);
             
-            console.log(`Order ${orderId} confirmed via merchant_order webhook`);
-            
-            // Enviar email de confirmación de pago
-            console.log(`📧 Sending payment confirmation email for order ${orderId} (via merchant_order)`);
+            log.success('Order confirmed via merchant_order', { orderId });
+            log.email('Sending payment confirmation email (merchant_order)', { orderId });
             sendPaymentConfirmationEmail(orderId);
           }
         }
       }
 
       // Ya enviamos la respuesta al inicio de la función, así que aquí solo registramos que se completó
-      console.log('Webhook processed successfully at:', new Date().toISOString());
+      log.webhook('Webhook processed successfully', { timestamp: new Date().toISOString() });
     } catch (error) {
-      console.error('Error processing webhook:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.error('Webhook processing failed with error:', errorMessage);
+      log.error('Error processing webhook', { error, errorMessage });
     }} catch (error) {
-    console.error('Webhook error:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    // Ya enviamos la respuesta al inicio de la función, así que aquí solo registramos el error
-    console.error('Webhook handling failed with error:', errorMessage);
+    log.error('Webhook outer error', { error, errorMessage });
     
     // Aún en caso de error, no devolvemos un error HTTP al cliente de MercadoPago
     // ya que ya respondimos con 200 y el cliente ya no está esperando la respuesta
   }
   
   // Log para confirmar que el procesamiento del webhook ha finalizado
-  console.log(`Webhook processing completed at ${new Date().toISOString()}`);
+  log.webhook('Webhook processing completed', { timestamp: new Date().toISOString() });
 };
 
 // Función helper para enviar email de confirmación de pago
@@ -365,13 +355,13 @@ async function sendPaymentConfirmationEmail(orderId: string) {
     emailService.sendOrderPaymentConfirmedEmail(user.email, orderEmailData)
       .then(result => {
         if (result.success) {
-          console.log(`✅ Payment confirmation email sent for order ${orderData.order_number}`);
+          log.email('Payment confirmation email sent', { orderNumber: orderData.order_number });
         } else {
-          console.warn(`⚠️ Payment confirmation email failed for order ${orderData.order_number}: ${result.error}`);
+          log.warn('Payment confirmation email failed', { orderNumber: orderData.order_number, error: result.error });
         }
       })
       .catch(error => {
-        console.error(`❌ Error sending payment confirmation email for order ${orderData.order_number}:`, error);
+        log.error('Error sending payment confirmation email', { orderNumber: orderData.order_number, error });
       });
 
     // Enviar notificación de venta al equipo de ventas
@@ -401,17 +391,14 @@ async function sendPaymentConfirmationEmail(orderId: string) {
 
     emailService.sendSalesNotificationEmail(salesNotificationData)
       .then(result => {
-        if (result.success) {
-          console.log(`✅ Sales notification email sent for order ${orderData.order_number}`);
-        } else {
-          console.warn(`⚠️ Sales notification email failed for order ${orderData.order_number}: ${result.error}`);
-        }
+  if (result.success) log.email('Sales notification email sent', { orderNumber: orderData.order_number });
+  else log.warn('Sales notification email failed', { orderNumber: orderData.order_number, error: result.error });
       })
       .catch(error => {
-        console.error(`❌ Error sending sales notification email for order ${orderData.order_number}:`, error);
+  log.error('Error sending sales notification email', { orderNumber: orderData.order_number, error });
       });
 
   } catch (emailError) {
-    console.error(`❌ Non-critical error preparing emails for order ${orderId}:`, emailError);
+  log.error('Non-critical error preparing emails', { orderId, error: emailError });
   }
 }

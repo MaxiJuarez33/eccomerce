@@ -7,6 +7,8 @@ import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';
 import { ApiResponse } from '../types';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { log } from '../config/logger';
+import { generateToken } from '../config/jwt';
+import { CacheService, CACHE_TIMES } from '../services/cache.service';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   log.auth('Register attempt started', {
@@ -79,15 +81,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     });
 
     // Generar JWT
-    const token = jwt.sign(
-      { 
-        id: newUser.id, 
-        email: newUser.email,
-        isAdmin: newUser.is_admin 
-      },
-      process.env.JWT_SECRET!,
-      { expiresIn: process.env.JWT_EXPIRE || '7d' }
-    );
+  const token = generateToken({ id: newUser.id, email: newUser.email, isAdmin: newUser.is_admin });
 
     const response: ApiResponse = {
       success: true,
@@ -180,15 +174,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     });
 
     // Generar JWT
-    const token = jwt.sign(
-      { 
-        id: user.id, 
-        email: user.email,
-        isAdmin: user.is_admin 
-      },
-      process.env.JWT_SECRET!,
-      { expiresIn: process.env.JWT_EXPIRE || '7d' }
-    );
+  const token = generateToken({ id: user.id, email: user.email, isAdmin: user.is_admin });
 
     const response: ApiResponse = {
       success: true,
@@ -285,7 +271,7 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
     updateData.updated_at = new Date().toISOString();
 
     // Actualizar usuario usando Supabase API
-    const { data: updatedUser, error } = await supabase
+  const { data: updatedUser, error } = await supabase
       .from('users')
       .update(updateData)
       .eq('id', req.user.id)
@@ -299,7 +285,9 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
       throw createError.internal('Failed to update profile', 'UPDATE_ERROR');
     }
 
-    log.success('Profile updated successfully', {
+  // Invalidate user auth cache
+  CacheService.del(CacheService.generateKey('user_auth', req.user.id));
+  log.success('Profile updated successfully', {
       action: 'UPDATE_PROFILE_SUCCESS',
       userId: req.user.id
     });

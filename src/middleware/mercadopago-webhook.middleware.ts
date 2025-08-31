@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { log } from '../config/logger';
 
 /**
  * Middleware para webhooks de MercadoPago
@@ -23,12 +24,8 @@ export const mercadopagoWebhookMiddleware = async (
     (req as any).webhook_id = webhookId;
       // Logging optimizado para diferentes entornos
     if (process.env.NODE_ENV === 'development') {
-      console.log(`[${webhookId}] MercadoPago webhook received:`, JSON.stringify({
-        headers: req.headers,
-        body: req.body,
-        timestamp: webhookTimestamp,
-        ip: req.ip
-      }, null, 2));      // En desarrollo, guardar archivos de log
+  log.webhook('MercadoPago webhook received (dev)', { webhookId, headers: req.headers, body: req.body, timestamp: webhookTimestamp, ip: req.ip });
+  // En desarrollo, guardar archivos de log
       const logDir = path.join(__dirname, '../../logs-webhook');
       if (!fs.existsSync(logDir)) {
         fs.mkdirSync(logDir, { recursive: true });
@@ -48,14 +45,7 @@ export const mercadopagoWebhookMiddleware = async (
       const webhookType = req.body.type || req.body.action || req.body.topic || 'unknown';
       const paymentId = req.body.data?.id || req.body.id || 'unknown';
       
-      console.log(`🔔 [WEBHOOK-${webhookId}] MercadoPago notification received:`, {
-        type: webhookType,
-        payment_id: paymentId,
-        timestamp: webhookTimestamp,
-        ip: req.ip,
-        user_agent: req.headers['user-agent'],
-        content_length: req.headers['content-length']
-      });
+  log.webhook('MercadoPago notification received', { webhookId, type: webhookType, payment_id: paymentId, timestamp: webhookTimestamp, ip: req.ip, user_agent: req.headers['user-agent'], content_length: req.headers['content-length'] });
     }
     
     // Aquí podrías agregar verificaciones adicionales como:
@@ -65,7 +55,7 @@ export const mercadopagoWebhookMiddleware = async (
     
     next();
   } catch (error) {
-    console.error('Error processing webhook middleware:', error);
+  log.error('Error processing webhook middleware', { error, module: 'webhook' });
     next(error);
   }
 };

@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { log } from '../config/logger';
 import { authenticate } from '../middleware/auth.middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { validateDto } from '../middleware/validation.middleware';
@@ -9,10 +10,14 @@ const router = Router();
 
 // Middleware de diagnóstico para rutas de autenticación
 const authDebugMiddleware = (req: Request, res: Response, next: NextFunction): void => {
-  console.log('Auth Route Debug:');
-  console.log('Headers:', req.headers);
-  console.log('Content-Type:', req.headers['content-type']);
-  console.log('Body:', req.body);
+  if (process.env.NODE_ENV === 'development') {
+    log.debug('Auth route debug', {
+      path: req.path,
+      method: req.method,
+      contentType: req.headers['content-type'],
+      requestId: (req as any).requestId
+    });
+  }
   next();
 };
 

@@ -5,6 +5,7 @@ import { supabase } from '../../config/supabase';
 import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
 import { getPaymentById, getMerchantOrderById } from '../../config/mercadopago';
 import { getOrderEmailService } from '../../services/email';
+import { orderNotificationService } from '../../services/order-notification.service';
 import { log } from '../../config';
 import fs from 'fs';
 import path from 'path';
@@ -351,18 +352,7 @@ async function sendPaymentConfirmationEmail(orderId: string) {
       shippingThreshold: orderData.shipping_threshold,
       shippingCost: orderData.shipping_cost
     };    // Enviar email de forma asíncrona (no-bloqueante)
-    const emailService = getOrderEmailService();
-    emailService.sendOrderPaymentConfirmedEmail(user.email, orderEmailData)
-      .then(result => {
-        if (result.success) {
-          log.email('Payment confirmation email sent', { orderNumber: orderData.order_number });
-        } else {
-          log.warn('Payment confirmation email failed', { orderNumber: orderData.order_number, error: result.error });
-        }
-      })
-      .catch(error => {
-        log.error('Error sending payment confirmation email', { orderNumber: orderData.order_number, error });
-      });
+  orderNotificationService.sendPaymentConfirmed(orderData, user, orderItems, shippingAddressText);
 
     // Enviar notificación de venta al equipo de ventas
     const salesNotificationData = {
@@ -389,14 +379,11 @@ async function sendPaymentConfirmationEmail(orderId: string) {
       companyName: 'Cezeta Solar'
     };
 
+    // TODO: Move sales notification into OrderNotificationService (future enhancement)
+    const emailService = getOrderEmailService();
     emailService.sendSalesNotificationEmail(salesNotificationData)
-      .then(result => {
-  if (result.success) log.email('Sales notification email sent', { orderNumber: orderData.order_number });
-  else log.warn('Sales notification email failed', { orderNumber: orderData.order_number, error: result.error });
-      })
-      .catch(error => {
-  log.error('Error sending sales notification email', { orderNumber: orderData.order_number, error });
-      });
+      .then((result: any) => { if (result.success) log.email('Sales notification email sent', { orderNumber: orderData.order_number }); else log.warn('Sales notification email failed', { orderNumber: orderData.order_number, error: result.error }); })
+      .catch((error: any) => { log.error('Error sending sales notification email', { orderNumber: orderData.order_number, error }); });
 
   } catch (emailError) {
   log.error('Non-critical error preparing emails', { orderId, error: emailError });

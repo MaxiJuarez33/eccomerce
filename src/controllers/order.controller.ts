@@ -5,6 +5,7 @@ import { supabase, log } from '../config';
 import { orderRepository } from '../repositories';
 import { ApiResponse, OrderStatus } from '../types';
 import { getOrderEmailService, OrderEmailService } from '../services/email';
+import { orderNotificationService } from '../services/order-notification.service';
 
 export const getOrders = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
@@ -120,18 +121,13 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
         orderEmailData.shippingAddress = shippingAddressText;
 
         // Send email asynchronously (don't wait for it)
-        const emailService = getOrderEmailService();
-  emailService.sendOrderThankYouEmail(userData.email, orderEmailData as any)
-          .then(result => {
-            if (result.success) {
-              log.success('Thank you email sent', { module: 'order', orderNumber });
-            } else {
-              log.warn('Thank you email failed', { module: 'order', orderNumber, error: result.error });
-            }
-          })
-          .catch(error => {
-            log.error('Error sending thank you email', { module: 'order', orderNumber, error });
-          });
+        orderNotificationService.sendThankYou(order, userData, cartItems, shippingAddressText, {
+          subtotal,
+          total: totalAmount,
+            shippingAmount: finalShippingAmount,
+            shippingThreshold: currentShippingThreshold,
+            shippingCost: currentShippingCost
+        });
       } else {
   log.warn('Could not get user data for thank you email', { module: 'order', orderNumber, error: userError?.message });
       }

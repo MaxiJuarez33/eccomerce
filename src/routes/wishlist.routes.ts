@@ -7,6 +7,50 @@ import { getWishlist, addToWishlist, removeFromWishlist, clearWishlist } from '.
 
 const router = Router();
 
+/**
+ * @openapi
+ * /wishlist:
+ *   get:
+ *     tags: [Wishlist]
+ *     summary: Get wishlist items
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Wishlist array }
+ *   delete:
+ *     tags: [Wishlist]
+ *     summary: Clear wishlist
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       204: { description: Cleared }
+ * /wishlist/items:
+ *   post:
+ *     tags: [Wishlist]
+ *     summary: Add product to wishlist
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               product_id: { type: string }
+ *     responses:
+ *       201: { description: Added }
+ * /wishlist/items/{id}:
+ *   delete:
+ *     tags: [Wishlist]
+ *     summary: Remove wishlist item
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       204: { description: Removed }
+ */
+
 // All wishlist routes require authentication
 router.use(authenticate);
 

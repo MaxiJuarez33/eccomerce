@@ -1,5 +1,5 @@
 import * as winston from 'winston';
-import * as DailyRotateFile from 'winston-daily-rotate-file';
+import DailyRotateFile from 'winston-daily-rotate-file';
 import * as path from 'path';
 import { EmailTransport } from './email-transport';
 import { EmailServiceConfig } from '../services/email/interfaces';
@@ -57,7 +57,7 @@ const productionFormat = winston.format.combine(
 const logsDir = path.join(process.cwd(), 'logs');
 
 // Configuración de rotación diaria
-const fileRotateTransport = (filename: string, level?: string) => new (DailyRotateFile as any)({
+const fileRotateTransport = (filename: string, level?: string) => new DailyRotateFile({
   filename: path.join(logsDir, `${filename}-%DATE%.log`),
   datePattern: 'YYYY-MM-DD',
   maxSize: '10m', // 10 MB por archivo

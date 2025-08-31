@@ -8,7 +8,9 @@ import dotenv from "dotenv";
 import { config, log, featureFlags } from './config';
 import { requestIdMiddleware, addRequestContext, httpLogger, errorLogger, cacheInfoMiddleware, performanceLogger } from './middleware';
 import path from "path";
-import { metricsMiddleware, metrics } from './metrics/metrics';
+import { metricsMiddleware, metrics, registerPrometheusRoute } from './metrics/metrics';
+import swaggerUi from 'swagger-ui-express';
+import openapiSpec from './docs/openapi';
 
 // Winston logging now via barrel
 
@@ -206,6 +208,20 @@ app.get("/health", (req, res) => {
 app.get('/status', (req, res) => {
   res.status(200).json(metrics.snapshot());
 });
+
+// Prometheus metrics endpoint (plain text) - lightweight and safe
+registerPrometheusRoute(app, '/metrics');
+
+// OpenAPI specification JSON
+app.get('/docs/openapi.json', (req, res) => {
+  res.status(200).json(openapiSpec);
+});
+
+// Swagger UI (behind feature flag later if needed)
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec, {
+  explorer: true,
+  customCss: '.swagger-ui .topbar { display: none }'
+}));
 
 // Test endpoint para verificar el body parsing
 app.post("/test-body", (req, res) => {

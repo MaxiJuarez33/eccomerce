@@ -68,6 +68,32 @@ class MetricsRegistry {
       recent: this._recent.slice(-10) // last 10 for quick glance
     };
   }
+
+  toPrometheus() {
+    const s = this.snapshot();
+    const lines: string[] = [];
+    const push = (k: string, v: number | string) => lines.push(`${k} ${v}`);
+    push('service_uptime_seconds', s.uptimeSec);
+    push('service_requests_total', s.requests.total);
+    push('service_requests_in_flight', s.requests.inFlight);
+    push('service_requests_errors_total', s.requests.errors);
+    for (const [method, count] of Object.entries(s.requests.perMethod)) {
+      lines.push(`service_requests_method_total{method="${method}"} ${count}`);
+    }
+    for (const [status, count] of Object.entries(s.requests.perStatus)) {
+      lines.push(`service_requests_status_total{status="${status}"} ${count}`);
+    }
+    if (s.cache) {
+      if (typeof s.cache.keys === 'number') push('cache_keys', s.cache.keys);
+      // NodeCache stats are inside cache.stats (see CacheService.getStats)
+      const stats: any = (s.cache as any).stats;
+      if (stats) {
+        if (typeof stats.hits === 'number') push('cache_hits_total', stats.hits);
+        if (typeof stats.misses === 'number') push('cache_misses_total', stats.misses);
+      }
+    }
+    return lines.join('\n');
+  }
 }
 
 export const metrics = new MetricsRegistry();
@@ -82,4 +108,12 @@ export function metricsMiddleware(req: any, res: any, next: any) {
     metrics.recordRequest(req.method, req.route?.path || req.path, res.statusCode, duration);
   });
   next();
+}
+
+// Helper to attach /metrics endpoint (text/plain) in app.ts if desired
+export function registerPrometheusRoute(app: any, path = '/metrics') {
+  app.get(path, (req: any, res: any) => {
+    res.set('Content-Type', 'text/plain; version=0.0.4');
+    res.send(metrics.toPrometheus());
+  });
 }

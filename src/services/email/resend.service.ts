@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { log } from '../../config/logger';
 import {
   IEmailService,
   SendEmailParams,
@@ -47,11 +48,7 @@ export class ResendEmailService implements IEmailService {
   async sendEmail(params: SendEmailParams): Promise<EmailResult> {
     try {
       if (this.config.enableLogging) {
-        console.log('📧 Sending email via Resend:', {
-          to: params.to,
-          subject: params.subject,
-          provider: 'resend'
-        });
+        log.email('Sending email via Resend', { to: params.to, subject: params.subject, provider: 'resend' });
       }
 
       // Preparar el payload para Resend con validaciones
@@ -86,19 +83,14 @@ export class ResendEmailService implements IEmailService {
       }
 
       if (this.config.enableLogging) {
-        console.log('📧 Email payload details:', {
-          from: emailPayload.from,
-          to: emailPayload.to,
-          subject: emailPayload.subject,
-          hasHtml: !!emailPayload.html,
-          hasText: !!emailPayload.text
-        });
-      }const result = await this.resend.emails.send(emailPayload);
+        log.debug('Email payload details', { from: emailPayload.from, to: emailPayload.to, subject: emailPayload.subject, hasHtml: !!emailPayload.html, hasText: !!emailPayload.text });
+      }
+      const result = await this.resend.emails.send(emailPayload);
 
       if (result.error) {
         const errorMessage = result.error.message || JSON.stringify(result.error);
         if (this.config.enableLogging) {
-          console.error('❌ Resend API Error:', result.error);
+          log.error('Resend API Error', { error: result.error });
         }
         throw new EmailDeliveryError(
           `Failed to send email: ${errorMessage}`,
@@ -108,7 +100,7 @@ export class ResendEmailService implements IEmailService {
       }
 
       if (this.config.enableLogging) {
-        console.log('✅ Email sent successfully via Resend:', result.data?.id);
+        log.email('Email sent via Resend', { messageId: result.data?.id });
       }
 
       return {
@@ -126,7 +118,7 @@ export class ResendEmailService implements IEmailService {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       
       if (this.config.enableLogging) {
-        console.error('❌ Resend email failed:', errorMessage);
+        log.error('Resend email failed', { error: errorMessage });
       }
 
       throw new EmailDeliveryError(
@@ -169,7 +161,7 @@ export class ResendEmailService implements IEmailService {
       return !domains.error;
     } catch (error) {
       if (this.config.enableLogging) {
-        console.error('❌ Resend config validation failed:', error);
+        log.error('Resend config validation failed', { error });
       }
       return false;
     }

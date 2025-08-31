@@ -1,5 +1,6 @@
 // Utility para crear order items de forma adaptativa
 import { supabase } from '../config/supabase';
+import { log } from '../config/logger';
 
 export interface CartItem {
   product_id: string;
@@ -35,17 +36,17 @@ export async function createOrderItemsAdaptive(orderId: string, cartItems: CartI
       price_at_time: item.products.price
     }));
 
-    console.log('Intentando inserción con esquema básico...');
+  log.debug('Attempt insert basic order_items schema');
     const { error: basicError } = await supabase
       .from('order_items')
       .insert(basicOrderItems);
 
     if (!basicError) {
-      console.log('✅ Inserción exitosa con esquema básico');
+  log.success('Order items inserted (basic schema)');
       return;
     }
 
-    console.log('❌ Error con esquema básico:', basicError.message);
+  log.warn('Basic order_items schema failed', { error: basicError.message });
 
     // Si falla, intentamos con campos adicionales comunes
     const extendedOrderItems = cartItems.map(item => ({
@@ -59,17 +60,17 @@ export async function createOrderItemsAdaptive(orderId: string, cartItems: CartI
       product_sku: item.products.sku || `SKU-${item.product_id}`
     }));
 
-    console.log('Intentando inserción con esquema extendido...');
+  log.debug('Attempt insert extended order_items schema');
     const { error: extendedError } = await supabase
       .from('order_items')
       .insert(extendedOrderItems);
 
     if (!extendedError) {
-      console.log('✅ Inserción exitosa con esquema extendido');
+  log.success('Order items inserted (extended schema)');
       return;
     }
 
-    console.log('❌ Error con esquema extendido:', extendedError.message);
+  log.warn('Extended order_items schema failed', { error: extendedError.message });
 
     // Si aún falla, intentamos con solo los campos que no causan error
     const minimalOrderItems = cartItems.map(item => ({
@@ -79,7 +80,7 @@ export async function createOrderItemsAdaptive(orderId: string, cartItems: CartI
       unit_price: item.products.price // Basado en el error actual
     }));
 
-    console.log('Intentando inserción con esquema mínimo + unit_price...');
+  log.debug('Attempt insert minimal order_items schema');
     const { error: minimalError } = await supabase
       .from('order_items')
       .insert(minimalOrderItems);
@@ -88,10 +89,10 @@ export async function createOrderItemsAdaptive(orderId: string, cartItems: CartI
       throw new Error(`Todos los intentos de inserción fallaron. Último error: ${minimalError.message}`);
     }
 
-    console.log('✅ Inserción exitosa con esquema mínimo');
+  log.success('Order items inserted (minimal schema)');
 
   } catch (error) {
-    console.error('Error en createOrderItemsAdaptive:', error);
+  log.error('createOrderItemsAdaptive error', { error });
     throw error;
   }
 }
@@ -113,14 +114,14 @@ export async function detectOrderItemsSchema(): Promise<string[]> {
         const requiredFields = matches.map(match => 
           match.match(/"(\w+)"/)?.[1]
         ).filter(Boolean);
-        console.log('Campos requeridos detectados:', requiredFields);
+  log.debug('Detected required order_items fields', { requiredFields });
         return requiredFields as string[];
       }
     }
 
     return [];
   } catch (error) {
-    console.error('Error detectando esquema:', error);
+  log.error('detectOrderItemsSchema error', { error });
     return [];
   }
 }

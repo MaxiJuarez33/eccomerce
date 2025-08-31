@@ -6,6 +6,7 @@ import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/
 import { ApiResponse } from '../types';
 import { CacheService, CACHE_TIMES } from '../services/cache.service';
 import { log } from '../config/logger';
+import { generateSlug } from '../utils/slug.util';
 
 // Helper function to remove null values from an object
 const removeNullValues = (obj: any): any => {
@@ -145,15 +146,6 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
   }
 };
 
-// Helper function to generate slug from product name
-const generateSlug = (name: string): string => {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-};
 
 // Admin functions - now implemented for Supabase
 export const createProduct = async (req: Request, res: Response): Promise<void> => {

@@ -2,6 +2,7 @@ import { supabase } from '../config/supabase';
 import { CreateProductDto, UpdateProductDto } from '../dto/product.dto';
 import { createError } from '../middleware/error.middleware';
 import { log } from '../config/logger';
+import { generateSlug } from '../utils/slug.util';
 
 export interface ProductFilter {
   category?: string | string[];
@@ -66,12 +67,7 @@ export class ProductRepository {
   async createProduct(dto: CreateProductDto) {
     const { name, description, price, stock_quantity, sku, category_id, is_active = true, power } = dto as any;
     // Generate base slug
-    const baseSlug = (name || '')
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+  const baseSlug = generateSlug(name || '');
 
     // SKU uniqueness if provided
     if (sku) {
@@ -118,12 +114,7 @@ export class ProductRepository {
     const updateObj: any = { ...dto, updated_at: new Date().toISOString() };
     // Handle slug if name changes
     if (dto.name && dto.name !== existing.name) {
-      const baseSlug = (dto.name || '')
-        .toLowerCase()
-        .trim()
-        .replace(/[^\w\s-]/g, '')
-        .replace(/[\s_-]+/g, '-')
-        .replace(/^-+|-+$/g, '');
+  const baseSlug = generateSlug(dto.name || '');
       updateObj.slug = await this.generateUniqueSlug(baseSlug, id);
     }
     // Handle SKU uniqueness

@@ -1,5 +1,6 @@
 import { IEmailService, OrderEmailData, EmailTemplate, EmailResult, ContactEmailData, ContactReplyEmailData, SalesNotificationEmailData } from './interfaces';
 import { EmailServiceFactory } from './factory';
+import { log } from '../../config/logger';
 
 /**
  * Servicio de alto nivel para emails de órdenes
@@ -21,7 +22,7 @@ export class OrderEmailService {
     orderData: OrderEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending order cancellation email to ${customerEmail}`);
+  log.email('Sending order cancellation email', { customerEmail });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: customerEmail,
@@ -34,15 +35,15 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Cancellation email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Cancellation email sent', { messageId: result.messageId });
       } else {
-        console.error(`❌ Failed to send cancellation email: ${result.error}`);
+  log.warn('Failed to send cancellation email', { error: result.error });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending order cancellation email:', error);
+  log.error('Error sending order cancellation email', { error });
       
       return {
         success: false,
@@ -61,7 +62,7 @@ export class OrderEmailService {
     orderData: OrderEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending order confirmation email to ${customerEmail}`);
+  log.email('Sending order confirmation email', { customerEmail });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: customerEmail,
@@ -74,13 +75,13 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Confirmation email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Confirmation email sent', { messageId: result.messageId });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending order confirmation email:', error);
+  log.error('Error sending order confirmation email', { error });
       
       return {
         success: false,
@@ -99,7 +100,7 @@ export class OrderEmailService {
     orderData: OrderEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending order shipped email to ${customerEmail}`);
+  log.email('Sending order shipped email', { customerEmail });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: customerEmail,
@@ -112,13 +113,13 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Shipped email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Shipped email sent', { messageId: result.messageId });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending order shipped email:', error);
+  log.error('Error sending order shipped email', { error });
       
       return {
         success: false,
@@ -147,7 +148,7 @@ export class OrderEmailService {
       });
 
     } catch (error) {
-      console.error('❌ Error sending custom email:', error);
+  log.error('Error sending custom email', { error });
       
       return {
         success: false,
@@ -165,7 +166,7 @@ export class OrderEmailService {
     contactData: ContactEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending contact notification email for message #${contactData.messageId}`);
+  log.email('Sending contact notification email', { messageId: contactData.messageId });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: 'ventas@cezetasolar.com',
@@ -176,13 +177,13 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Contact notification email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Contact notification email sent', { messageId: result.messageId });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending contact notification email:', error);
+  log.error('Error sending contact notification email', { error });
       
       return {
         success: false,
@@ -201,7 +202,7 @@ export class OrderEmailService {
     contactData: ContactEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending contact confirmation email to ${customerEmail}`);
+  log.email('Sending contact confirmation email', { customerEmail });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: customerEmail,
@@ -210,13 +211,13 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Contact confirmation email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Contact confirmation email sent', { messageId: result.messageId });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending contact confirmation email:', error);
+  log.error('Error sending contact confirmation email', { error });
       
       return {
         success: false,
@@ -234,22 +235,22 @@ export class OrderEmailService {
     contactData: ContactReplyEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending admin reply email to ${contactData.email}`);      const result = await this.emailService.sendTemplatedEmail({
+  log.email('Sending admin reply email', { email: contactData.email });      const result = await this.emailService.sendTemplatedEmail({
         to: contactData.email,
         templateId: EmailTemplate.CONTACT_REPLY,
         templateData: contactData
       });
 
       if (result.success) {
-        console.log(`✅ Admin reply email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Admin reply email sent', { messageId: result.messageId });
       } else {
-        console.error(`❌ Failed to send admin reply email: ${result.error}`);
+  log.warn('Failed to send admin reply email', { error: result.error });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending admin reply email:', error);
+  log.error('Error sending admin reply email', { error });
       
       return {
         success: false,
@@ -266,7 +267,7 @@ export class OrderEmailService {
     salesData: SalesNotificationEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending sales notification email for order #${salesData.orderNumber}`);
+  log.email('Sending sales notification email', { orderNumber: salesData.orderNumber });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: 'ventas@cezetasolar.com',
@@ -275,15 +276,15 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Sales notification email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Sales notification email sent', { messageId: result.messageId });
       } else {
-        console.error(`❌ Failed to send sales notification email: ${result.error}`);
+  log.warn('Failed to send sales notification email', { error: result.error });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending sales notification email:', error);
+  log.error('Error sending sales notification email', { error });
       
       return {
         success: false,
@@ -301,7 +302,7 @@ export class OrderEmailService {
     try {
       return await this.emailService.validateConfig();
     } catch (error) {
-      console.error('❌ Email service validation failed:', error);
+  log.error('Email service validation failed', { error });
       return false;
     }
   }
@@ -327,7 +328,7 @@ export class OrderEmailService {
     orderData: OrderEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending order thank you email to ${customerEmail}`);
+  log.email('Sending order thank you email', { customerEmail });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: customerEmail,
@@ -340,15 +341,15 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Thank you email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Thank you email sent', { messageId: result.messageId });
       } else {
-        console.error(`❌ Failed to send thank you email: ${result.error}`);
+  log.warn('Failed to send thank you email', { error: result.error });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending order thank you email:', error);
+  log.error('Error sending order thank you email', { error });
       
       return {
         success: false,
@@ -367,7 +368,7 @@ export class OrderEmailService {
     orderData: OrderEmailData
   ): Promise<EmailResult> {
     try {
-      console.log(`📧 Sending payment confirmation email to ${customerEmail}`);
+  log.email('Sending payment confirmation email', { customerEmail });
 
       const result = await this.emailService.sendTemplatedEmail({
         to: customerEmail,
@@ -382,15 +383,15 @@ export class OrderEmailService {
       });
 
       if (result.success) {
-        console.log(`✅ Payment confirmation email sent successfully. MessageID: ${result.messageId}`);
+  log.email('Payment confirmation email sent', { messageId: result.messageId });
       } else {
-        console.error(`❌ Failed to send payment confirmation email: ${result.error}`);
+  log.warn('Failed to send payment confirmation email', { error: result.error });
       }
 
       return result;
 
     } catch (error) {
-      console.error('❌ Error sending payment confirmation email:', error);
+  log.error('Error sending payment confirmation email', { error });
       
       return {
         success: false,

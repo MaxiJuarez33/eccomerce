@@ -334,6 +334,40 @@ export class OrderRepository {
     return { order, orderNumber, subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost };
   }
 
+  buildThankYouEmailPayload(order: any, cartItems: any[], ctx: {
+    subtotal: number; totalAmount: number; finalShippingAmount: number; currentShippingThreshold: number; currentShippingCost: number; payment_method?: string;
+  }) {
+    return {
+      orderNumber: order.order_number,
+      orderId: order.id,
+      customerName: 'Cliente', // nombre real se añadirá donde se invoque
+      customerEmail: '',
+      orderDate: new Date(order.created_at).toLocaleString('es-AR', {
+        year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires'
+      }),
+      totalAmount: ctx.totalAmount,
+      subtotal: ctx.subtotal,
+      currency: 'ARS',
+      items: cartItems.map(item => ({
+        name: item.products.name,
+        quantity: item.quantity,
+        price: item.products.price,
+        total: item.quantity * item.products.price,
+        sku: item.products.sku || `SKU-${item.product_id}`,
+        image: item.products.image_folder ? `/images/${item.products.image_folder}/thumbnail.jpg` : undefined
+      })),
+      shippingAmount: ctx.finalShippingAmount,
+      shippingAddress: '',
+      paymentMethod: ctx.payment_method === 'mercadopago' ? 'MercadoPago' : (ctx.payment_method || 'MercadoPago'),
+      paymentStatus: 'pending',
+      supportEmail: 'ventas@cezetasolar.com',
+      companyName: 'Cezeta Solar',
+      shippingThreshold: ctx.currentShippingThreshold,
+      shippingCost: ctx.currentShippingCost
+    };
+  }
+
+
   async cancelOrder(userId: string, orderId: string) {
     // Fetch order to validate ownership and status
     const { data: existing, error: fetchError } = await supabase

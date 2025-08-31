@@ -73,7 +73,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
       shipping_threshold,
       shipping_cost
     });
-    const { order, orderNumber, subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost } = creation as any;
+  const { order, orderNumber, subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost } = creation as any;
 
     // Clear cart - first get the user's cart, then delete items
     const { data: userCart, error: cartFindError } = await supabase
@@ -112,42 +112,16 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
       }      if (!userError && userData) {
   log.debug('Preparing thank you email', { module: 'order', orderNumber });
         // Prepare order data for email
-        const orderEmailData = {
-          orderNumber: orderNumber,
-          orderId: order.id,
-          customerName: `${userData.first_name} ${userData.last_name}`,
-          customerEmail: userData.email,
-          orderDate: new Date(order.created_at).toLocaleString('es-AR', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone: 'America/Argentina/Buenos_Aires'
-          }),
-          totalAmount: totalAmount,
-          subtotal: subtotal,
-          currency: 'ARS',          items: cartItems.map(item => ({
-            name: item.products.name,
-            quantity: item.quantity,
-            price: item.products.price,
-            total: item.quantity * item.products.price,
-            sku: item.products.sku || `SKU-${item.product_id}`,
-            image: item.products.image_folder ? `/images/${item.products.image_folder}/thumbnail.jpg` : undefined
-          })),
-          shippingAmount: finalShippingAmount,
-          shippingAddress: shippingAddressText,
-          paymentMethod: payment_method === 'mercadopago' ? 'MercadoPago' : (payment_method || 'MercadoPago'),
-          paymentStatus: 'pending',
-          supportEmail: 'ventas@cezetasolar.com',
-          companyName: 'Cezeta Solar',
-          shippingThreshold: currentShippingThreshold,
-          shippingCost: currentShippingCost
-        };
+        const orderEmailData = orderRepository.buildThankYouEmailPayload(order, cartItems, {
+          subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost, payment_method
+        });
+        orderEmailData.customerName = `${userData.first_name} ${userData.last_name}`;
+        orderEmailData.customerEmail = userData.email;
+        orderEmailData.shippingAddress = shippingAddressText;
 
         // Send email asynchronously (don't wait for it)
         const emailService = getOrderEmailService();
-        emailService.sendOrderThankYouEmail(userData.email, orderEmailData)
+  emailService.sendOrderThankYouEmail(userData.email, orderEmailData as any)
           .then(result => {
             if (result.success) {
               log.success('Thank you email sent', { module: 'order', orderNumber });

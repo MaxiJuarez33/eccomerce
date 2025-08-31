@@ -24,6 +24,26 @@ export class ResendEmailService implements IEmailService {
 
     this.resend = new Resend(config.apiKey);
   }
+
+  // Helper method to get company name from environment
+  private getCompanyName(): string {
+    return process.env.COMPANY_NAME || 'Your Company';
+  }
+
+  // Helper method to get company email
+  private getCompanyEmail(): string {
+    return process.env.COMPANY_EMAIL || 'contact@yourcompany.com';
+  }
+
+  // Helper method to get company phone
+  private getCompanyPhone(): string {
+    return process.env.COMPANY_PHONE || '+1234567890';
+  }
+
+  // Helper method to get company hours
+  private getCompanyHours(): string {
+    return process.env.COMPANY_HOURS || 'Monday to Friday 9:00-18:00';
+  }
   async sendEmail(params: SendEmailParams): Promise<EmailResult> {
     try {
       if (this.config.enableLogging) {
@@ -203,12 +223,13 @@ export class ResendEmailService implements IEmailService {
         return `Orden #${data.orderNumber} - Enviada`;
       case 'contact-notification':
         return `Nuevo mensaje de contacto - ${data.inquiryType}`;      case 'contact-confirmation':
-        return `Confirmación de mensaje recibido - Cezeta Solar`;      case 'contact-reply':
-        return data.subject || `Respuesta a tu consulta - Cezeta Solar`;
+        return `Confirmación de mensaje recibido - ${this.getCompanyName()}`;
+      case 'contact-reply':
+        return data.subject || `Respuesta a tu consulta - ${this.getCompanyName()}`;
       case 'sales-notification':
         return `🎉 Nueva Venta Confirmada - Orden #${data.orderNumber}`;
       default:
-        return 'Notificación de Cezeta Solar';
+        return `Notificación de ${this.getCompanyName()}`;
     }
   }
 
@@ -230,7 +251,7 @@ export class ResendEmailService implements IEmailService {
         </head>
         <body>
           <div class="header">
-            <h1>${data.companyName || 'Cezeta Solar'}</h1>
+            <h1>${this.getCompanyName()}</h1>
           </div>
           
           <div class="content">
@@ -265,7 +286,7 @@ export class ResendEmailService implements IEmailService {
                     <td style="padding: 10px;">
                       <table style="width: 100%; border: none; border-collapse: collapse;">
                         <tr>
-                          ${item.image ? `<td style="width: 50px; vertical-align: top; padding-right: 10px;"><img src="${process.env.FRONTEND_URL || 'https://cezetasolar.com'}${item.image}" alt="${item.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 3px; border: 1px solid #ddd; display: block;" onerror="this.style.display='none'"></td>` : ''}
+                          ${item.image ? `<td style="width: 50px; vertical-align: top; padding-right: 10px;"><img src="${process.env.FRONTEND_URL || 'https://yourcompany.com'}${item.image}" alt="${item.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 3px; border: 1px solid #ddd; display: block;" onerror="this.style.display='none'"></td>` : ''}
                           <td style="vertical-align: top;">
                             <strong>${item.name}</strong><br>
                             <small>Cantidad: ${item.quantity} - $${item.price?.toLocaleString('es-AR')}</small>
@@ -278,17 +299,17 @@ export class ResendEmailService implements IEmailService {
               </table>
             ` : ''}
               <p>Si tienes alguna pregunta, no dudes en contactarnos:</p>
-            <p>📧 Email: ${data.supportEmail || 'ventas@cezetasolar.com'}<br>
-            📱 WhatsApp: +54 3564 389170</p>
+            <p>📧 Email: ${this.getCompanyEmail()}<br>
+            📱 Teléfono: ${this.getCompanyPhone()}</p>
             
             <p>Gracias por elegirnos.</p>
             
             <p>Saludos,<br>
-            El equipo de ${data.companyName || 'Cezeta Solar'}</p>
+            El equipo de ${this.getCompanyName()}</p>
           </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} ${data.companyName || 'Cezeta Solar'}. Todos los derechos reservados.</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()}. Todos los derechos reservados.</p>
           </div>
         </body>
       </html>
@@ -334,11 +355,11 @@ export class ResendEmailService implements IEmailService {
             <p>Te mantendremos informado sobre el estado de tu envío.</p>
             
             <p>Saludos,<br>
-            El equipo de ${data.companyName || 'Cezeta Solar'}</p>
+            El equipo de ${this.getCompanyName()}</p>
           </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} ${data.companyName || 'Cezeta Solar'}. Todos los derechos reservados.</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()}. Todos los derechos reservados.</p>
           </div>
         </body>
       </html>
@@ -391,11 +412,11 @@ export class ResendEmailService implements IEmailService {
             <p>Te notificaremos cuando tu pedido haya sido entregado.</p>
             
             <p>Saludos,<br>
-            El equipo de ${data.companyName || 'Cezeta Solar'}</p>
+            El equipo de ${this.getCompanyName()}</p>
           </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} ${data.companyName || 'Cezeta Solar'}. Todos los derechos reservados.</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()}. Todos los derechos reservados.</p>
           </div>
         </body>
       </html>
@@ -468,7 +489,7 @@ export class ResendEmailService implements IEmailService {
           </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} Cezeta Solar - Sistema de Gestión</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()} - Sistema de Gestión</p>
           </div>
         </body>
       </html>
@@ -484,7 +505,7 @@ export class ResendEmailService implements IEmailService {
       <html>
         <head>
           <meta charset="utf-8">
-          <title>Mensaje Recibido - Cezeta Solar</title>
+          <title>Mensaje Recibido - ${this.getCompanyName()}</title>
           <style>
             body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; }
             .header { background: #28a745; color: white; padding: 20px; text-align: center; }
@@ -507,7 +528,7 @@ export class ResendEmailService implements IEmailService {
             
             <p>Estimado/a ${data.firstName},</p>
             
-            <p>Gracias por contactarte con <strong>Cezeta Solar</strong>. Hemos recibido tu mensaje y nuestro equipo de ventas se pondrá en contacto contigo a la brevedad.</p>
+            <p>Gracias por contactarte con <strong>${this.getCompanyName()}</strong>. Hemos recibido tu mensaje y nuestro equipo se pondrá en contacto contigo a la brevedad.</p>
             
             <div class="summary-box">
               <h3>Resumen de tu consulta:</h3>
@@ -520,7 +541,7 @@ export class ResendEmailService implements IEmailService {
             
             <div class="contact-info">
               <h3>📞 Información de Contacto:</h3>
-              <ul>                <li><strong>Email:</strong> ventas@cezetasolar.com</li>
+              <ul>                <li><strong>Email:</strong> ${this.getCompanyEmail()}</li>
                 <li><strong>WhatsApp:</strong> +54 3564 389170</li>
                 <li><strong>Horario de atención:</strong> Lunes a Viernes 8:00-18:00, Sábados 9:00-13:00</li>
               </ul>
@@ -533,10 +554,10 @@ export class ResendEmailService implements IEmailService {
             <p>¡Esperamos poder ayudarte con tu proyecto de energía solar!</p>
             
             <p>Saludos cordiales,<br>
-            <strong>El equipo de Cezeta Solar</strong></p>          </div>
+            <strong>El equipo de ${this.getCompanyName()}</strong></p>          </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} Cezeta Solar. Todos los derechos reservados.</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()}. Todos los derechos reservados.</p>
             <p>Este es un mensaje automático, por favor no responder a este email.</p>
           </div>
         </body>
@@ -549,7 +570,7 @@ export class ResendEmailService implements IEmailService {
         <td style="padding: 10px; border-bottom: 1px solid #eee;">
           <table style="width: 100%; border: none; border-collapse: collapse;">
             <tr>
-              ${item.image ? `<td style="width: 70px; vertical-align: top; padding-right: 15px;"><img src="${process.env.FRONTEND_URL || 'https://cezetasolar.com'}${item.image}" alt="${item.name}" style="width: 60px; height: 60px; object-fit: cover; border-radius: 5px; border: 1px solid #ddd; display: block;" onerror="this.style.display='none'"></td>` : ''}
+              ${item.image ? `<td style="width: 70px; vertical-align: top; padding-right: 15px;"><img src="${process.env.FRONTEND_URL || 'https://yourcompany.com'}${item.image}" alt="${item.name}" style="width: 60px; height: 60px; object-fit: cover; border-radius: 5px; border: 1px solid #ddd; display: block;" onerror="this.style.display='none'"></td>` : ''}
               <td style="vertical-align: top;">
                 <strong>${item.name}</strong><br>
                 ${item.sku ? `SKU: ${item.sku}<br>` : ''}
@@ -596,7 +617,7 @@ export class ResendEmailService implements IEmailService {
           
           <div class="content">
             <h2>Hola ${data.customerName},</h2>
-            <p>¡Muchas gracias por elegir Cezeta Solar! Hemos recibido tu pedido y está siendo procesado.</p>
+            <p>¡Muchas gracias por elegirnos! Hemos recibido tu pedido y está siendo procesado.</p>
             
             <div class="order-details">
               <h3>📋 Detalles del Pedido</h3>
@@ -636,14 +657,14 @@ export class ResendEmailService implements IEmailService {
             <p>Si tienes alguna pregunta sobre tu pedido, no dudes en contactarnos:</p>
             <ul>              <li>📧 Email: ${data.supportEmail}</li>
               <li>📱 WhatsApp: +54 3564 389170</li>
-              <li>🕒 Horario de atención: Lunes a Viernes 8:00-18:00, Sábados 9:00-13:00</li>
+              <li>🕒 Horario de atención: ${this.getCompanyHours()}</li>
             </ul>
 
-            <p><strong>¡Gracias por confiar en Cezeta Solar para tu proyecto de energía renovable!</strong></p>
+            <p><strong>¡Gracias por confiar en nosotros!</strong></p>
           </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} Cezeta Solar. Todos los derechos reservados.</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()}. Todos los derechos reservados.</p>
             <p>Este es un mensaje automático, por favor no responder a este email.</p>
           </div>
         </body>
@@ -656,7 +677,7 @@ export class ResendEmailService implements IEmailService {
         <td style="padding: 8px; border-bottom: 1px solid #eee;">
           <table style="width: 100%; border: none; border-collapse: collapse;">
             <tr>
-              ${item.image ? `<td style="width: 60px; vertical-align: top; padding-right: 12px;"><img src="${process.env.FRONTEND_URL || 'https://cezetasolar.com'}${item.image}" alt="${item.name}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px; border: 1px solid #ddd; display: block;" onerror="this.style.display='none'"></td>` : ''}
+              ${item.image ? `<td style="width: 60px; vertical-align: top; padding-right: 12px;"><img src="${process.env.FRONTEND_URL || 'https://yourcompany.com'}${item.image}" alt="${item.name}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 5px; border: 1px solid #ddd; display: block;" onerror="this.style.display='none'"></td>` : ''}
               <td style="vertical-align: top;">
                 <strong>${item.name}</strong><br>
                 Cantidad: ${item.quantity}
@@ -750,11 +771,11 @@ export class ResendEmailService implements IEmailService {
               <li>🕒 Horario: Lunes a Viernes 8:00-18:00, Sábados 9:00-13:00</li>
             </ul>
 
-            <p><strong>¡Gracias por confiar en Cezeta Solar! Pronto recibirás tu equipamiento solar.</strong></p>
+            <p><strong>¡Gracias por confiar en nosotros! Pronto recibirás tu pedido.</strong></p>
           </div>
           
           <div class="footer">
-            <p>&copy; ${new Date().getFullYear()} Cezeta Solar. Todos los derechos reservados.</p>
+            <p>&copy; ${new Date().getFullYear()} ${this.getCompanyName()}. Todos los derechos reservados.</p>
             <p>Este es un mensaje automático, por favor no responder a este email.</p>
           </div>
         </body>
@@ -771,7 +792,7 @@ export class ResendEmailService implements IEmailService {
       <html>
         <head>
           <meta charset="utf-8">
-          <title>Respuesta a tu consulta - Cezeta Solar</title>
+          <title>Respuesta a tu consulta - ${this.getCompanyName()}</title>
           <style>
             body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; }
             .header { background: #007bff; color: white; padding: 20px; text-align: center; }
@@ -787,7 +808,7 @@ export class ResendEmailService implements IEmailService {
         <body>
           <div class="header">
             <h1>📧 Respuesta a tu Consulta</h1>
-            <p>Cezeta Solar - Energía Renovable</p>
+            <p>${this.getCompanyName()}</p>
           </div>
           
           <div class="content">
@@ -839,7 +860,7 @@ export class ResendEmailService implements IEmailService {
     const itemsHtml = data.items.map((item: any) => `
       <tr>
         <td style="padding: 10px; border-bottom: 1px solid #ddd;">
-          ${item.image ? `<img src="${process.env.FRONTEND_URL || 'https://cezetasolar.com'}${item.image}" alt="${item.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 5px; margin-right: 10px; vertical-align: middle;">` : ''}
+          ${item.image ? `<img src="${process.env.FRONTEND_URL || 'https://yourcompany.com'}${item.image}" alt="${item.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 5px; margin-right: 10px; vertical-align: middle;">` : ''}
           <strong>${item.name}</strong><br>
           <small>SKU: ${item.sku}</small>
         </td>
@@ -854,7 +875,7 @@ export class ResendEmailService implements IEmailService {
       <html>
         <head>
           <meta charset="utf-8">
-          <title>Nueva Venta Confirmada - Cezeta Solar</title>
+          <title>Nueva Venta Confirmada - ${this.getCompanyName()}</title>
           <style>
             body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 700px; margin: 0 auto; }
             .header { background: #28a745; color: white; padding: 20px; text-align: center; }
@@ -875,7 +896,7 @@ export class ResendEmailService implements IEmailService {
         <body>
           <div class="header">
             <h1>🎉 ¡Nueva Venta Confirmada!</h1>
-            <p>Cezeta Solar - Sistema de Ventas</p>
+            <p>${this.getCompanyName()} - Sistema de Ventas</p>
           </div>
           
           <div class="content">

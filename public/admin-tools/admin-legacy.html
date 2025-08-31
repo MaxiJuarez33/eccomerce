@@ -2,8 +2,8 @@
 <html lang="es">
 <head>    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'unsafe-hashes'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.cezetasolar.com https://localhost:* http://localhost:*; object-src 'none'; base-uri 'self';">
-    <title>Panel de Administración - Productos y Stock - Cezeta</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'unsafe-hashes'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.yourcompany.com https://localhost:* http://localhost:*; object-src 'none'; base-uri 'self';">
+    <title>Admin Panel - Products and Stock Management</title>
     <style>
         * {
             margin: 0;
@@ -574,7 +574,7 @@
 </head>
 <body>
     <div class="container">        <div class="header">
-            <h1>🛍️ Panel de Administración - Productos y Stock</h1>
+            <h1>🛍️ Admin Panel - Products and Stock Management</h1>
             <p>Gestión Completa de Productos, Categorías y Operaciones CRUD</p>
         </div>
 
@@ -1087,7 +1087,7 @@
             const isLocalhost = window.location.hostname === 'localhost';
             const defaultApiUrl = isLocalhost 
                 ? 'http://localhost:3000/api'  // Desarrollo local
-                : 'https://api.cezetasolar.com/api'; // Producción
+                : 'https://api.yourcompany.com/api'; // Producción
             
             apiBaseUrlInput.value = defaultApiUrl;
             

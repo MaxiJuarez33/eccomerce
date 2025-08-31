@@ -1,4 +1,4 @@
-# Backend API Cezeta
+# E-commerce Backend API Template
 
 API REST construida con Node.js, Express.js, TypeScript y Supabase.
 
@@ -741,4 +741,5 @@ Envío: GRATUITO - $0.00
 - 100% retrocompatible con frontend existente
 - No requiere cambios en endpoints existentes
 - Solo mejora la experiencia en MercadoPago
+
 # eccomerce

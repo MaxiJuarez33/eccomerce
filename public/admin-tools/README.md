@@ -1,4 +1,4 @@
-# 🛠️ Admin Tools - Cezeta
+# 🛠️ Admin Tools - E-commerce Template
 
 Esta carpeta contiene todas las herramientas de administración y testing para el sistema Cezeta.
 
@@ -58,7 +58,7 @@ Esta carpeta contiene todas las herramientas de administración y testing para e
 
 Todas las herramientas utilizan el mismo sistema de autenticación:
 
-- **Email**: `admin@cezeta.com`
+- **Email**: `admin@yourcompany.com`
 - **Contraseña**: `admin123`
 - **Token JWT**: Se almacena automáticamente en localStorage
 
@@ -71,7 +71,7 @@ Los archivos están configurados para detectar automáticamente el entorno:
 const isLocalhost = window.location.hostname === "localhost";
 const API_BASE = isLocalhost
   ? "http://localhost:3000/api" // Desarrollo
-  : "https://api.cezetasolar.com/api"; // Producción
+  : "https://api.yourcompany.com/api"; // Producción
 ```
 
 ## 📊 Funcionalidades por Herramienta

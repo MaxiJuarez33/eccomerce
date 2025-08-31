@@ -22,7 +22,7 @@ Guía práctica para desarrolladores frontend que usan **Astro** con **TypeScrip
 
 ```bash
 # .env
-PUBLIC_API_URL=https://api.cezetasolar.com/api
+PUBLIC_API_URL=https://api.yourcompany.com/api
 ```
 
 ### Configuración Astro
@@ -35,7 +35,7 @@ export default defineConfig({
   vite: {
     define: {
       "import.meta.env.PUBLIC_API_URL": JSON.stringify(
-        process.env.PUBLIC_API_URL || "https://api.cezetasolar.com/api"
+        process.env.PUBLIC_API_URL || "https://api.yourcompany.com/api"
       ),
     },
   },

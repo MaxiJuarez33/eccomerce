@@ -1,4 +1,4 @@
-# 🧪 Guía de Testing del Servicio de Email - Cezeta Solar
+# 🧪 Guía de Testing del Servicio de Email - E-commerce Template
 
 ## 📋 **Preparación Inicial**
 

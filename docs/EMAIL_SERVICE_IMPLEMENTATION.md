@@ -1,4 +1,4 @@
-# 📧 Email Service Implementation - Cezeta Solar
+# 📧 Email Service Implementation - E-commerce Template
 
 ## 🚀 **Implementación Completada con Inyección de Dependencias**
 

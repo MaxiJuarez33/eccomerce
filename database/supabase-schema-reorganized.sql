@@ -1,8 +1,8 @@
 -- ================================================================================
--- 🗄️ SCRIPT DE CONFIGURACIÓN DE BASE DE DATOS - CEZETA SOLAR
+-- 🗄️ SCRIPT DE CONFIGURACIÓN DE BASE DE DATOS - E-COMMERCE TEMPLATE
 -- ================================================================================
 -- Fecha: 2025-06-19
--- Propósito: Configurar esquema completo de base de datos para e-commerce solar
+-- Propósito: Configurar esquema completo de base de datos para e-commerce genérico
 -- Instrucciones: Ejecutar este script en Supabase SQL Editor paso por paso
 -- ================================================================================
 
@@ -406,7 +406,7 @@ COMMENT ON COLUMN orders.customer_message IS 'Mensaje personalizado enviado al c
 -- ✅ Sistema completo de RLS (Row Level Security)
 -- ✅ Triggers automáticos para timestamps
 -- ✅ Índices optimizados para consultas frecuentes
--- ✅ Soporte para e-commerce solar completo
+-- ✅ Soporte para e-commerce genérico completo
 -- ✅ Sistema de contacto integrado
 -- ✅ Gestión avanzada de shipping
 -- 

@@ -1,4 +1,4 @@
-# 🔧 Guía de configuración de Resend para Cezeta Solar
+# 🔧 Guía de configuración de Resend para E-commerce Template
 
 ## ⚠️ Problemas comunes y soluciones
 

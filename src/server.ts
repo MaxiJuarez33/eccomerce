@@ -1,5 +1,5 @@
 import app from './app';
-import { supabase } from './config/supabase';
+import { initializeDatabases, testDatabaseConnection, closeDatabases } from './config/database-new';
 import dotenv from 'dotenv';
 
 // Load environment variables
@@ -9,18 +9,16 @@ const PORT = process.env.PORT || 3000;
 
 async function startServer() {
   try {
-    // Test Supabase connection
-    console.log('🔍 Testing Supabase API connection...');
-    const { data, error } = await supabase
-      .from('products')
-      .select('id')
-      .limit(1);
-
-    if (error) {
-      console.warn('⚠️ Supabase API test failed:', error.message);
-      console.log('🚀 Continuing anyway - some routes may not work...');
+    // Initialize database connections
+    console.log('🔍 Initializing database connections...');
+    await initializeDatabases();
+    
+    // Test database connectivity
+    const isHealthy = await testDatabaseConnection();
+    if (!isHealthy) {
+      console.warn('⚠️ Database health check failed, but continuing...');
     } else {
-      console.log('✅ Supabase API connection successful');
+      console.log('✅ Database connection successful');
     }
 
     // Start the server
@@ -52,13 +50,15 @@ process.on('uncaughtException', (err: Error) => {
 });
 
 // Graceful shutdown
-process.on('SIGTERM', () => {
+process.on('SIGTERM', async () => {
   console.log('SIGTERM signal received: closing HTTP server');
+  await closeDatabases();
   process.exit(0);
 });
 
-process.on('SIGINT', () => {
+process.on('SIGINT', async () => {
   console.log('SIGINT signal received: closing HTTP server');
+  await closeDatabases();
   process.exit(0);
 });
 

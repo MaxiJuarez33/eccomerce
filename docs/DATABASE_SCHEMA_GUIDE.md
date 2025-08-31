@@ -1,8 +1,8 @@
-# 🗄️ Documentación del Script de Base de Datos - Cezeta Solar
+# 🗄️ Documentación del Script de Base de Datos - E-commerce Template
 
 ## 📋 Resumen
 
-Este documento explica el script de base de datos reorganizado para Cezeta Solar, detallando cada componente y su propósito.
+Este documento explica el script de base de datos reorganizado para e-commerce genérico, detallando cada componente y su propósito.
 
 ## 🔧 UUID-OSSP Extension - ¿Para qué sirve?
 

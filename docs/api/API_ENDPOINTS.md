@@ -1,4 +1,4 @@
-# API Endpoints - Cezeta Solar
+# API Endpoints - E-commerce Template
 
 ## Índice
 

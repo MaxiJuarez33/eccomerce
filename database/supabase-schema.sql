@@ -1,8 +1,8 @@
 -- ================================================================================
--- 🗄️ SCHEMA DE BASE DE DATOS - CEZETA SOLAR E-COMMERCE
+-- 🗄️ SCHEMA DE BASE DE DATOS - E-COMMERCE TEMPLATE
 -- ================================================================================
 -- Fecha: 2025-06-19
--- Propósito: Configurar esquema completo para e-commerce de productos solares
+-- Propósito: Configurar esquema completo para e-commerce genérico
 -- Instrucciones: Ejecutar este script en Supabase SQL Editor
 -- ================================================================================
 

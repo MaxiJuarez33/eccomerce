@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/supabase';
+import { supabase } from '../config/supabase'; // TODO: migrate to repository pattern
 import { createError } from '../middleware/error.middleware';
 import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/product.dto';
 import { ApiResponse } from '../types';
@@ -20,6 +20,15 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
   console.log('🛍️ Getting products with Supabase API');
   console.log('Query:', req.query);
   const { category, search, page = 1, limit = 20 }: GetProductsQueryDto = req.query as any;
+  // Clamp & sanitize inputs
+  const safeLimit = Math.min(Math.max(parseInt(limit as any) || 20, 1), 100);
+  const safePage = Math.max(parseInt(page as any) || 1, 1);
+  let safeSearch: string | undefined = undefined;
+  if (search && typeof search === 'string') {
+    const trimmed = search.trim().slice(0, 50);
+    // Escape % and _ used by ilike patterns
+    safeSearch = trimmed.replace(/[%_]/g, ch => `\\${ch}`);
+  }
   
   try {
     // Generar clave única para el cache basada en parámetros
@@ -68,11 +77,14 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
     query = query.eq('is_active', true);
 
     // Search functionality
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
-    }// Pagination
-    const pageNum = parseInt(page.toString()) || 1;
-    const limitNum = parseInt(limit.toString()) || 20;
+    if (safeSearch) {
+      // Supabase OR syntax with escaped pattern
+      const pattern = `%${safeSearch}%`;
+      query = query.or(`name.ilike.${pattern},description.ilike.${pattern}`);
+    }
+    // Pagination
+    const pageNum = safePage;
+    const limitNum = safeLimit;
     const offset = (pageNum - 1) * limitNum;
 
     query = query

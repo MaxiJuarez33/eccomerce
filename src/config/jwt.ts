@@ -1,7 +1,5 @@
 import * as jwt from "jsonwebtoken";
-import * as dotenv from "dotenv";
-
-dotenv.config();
+import { config } from './env';
 
 export interface JWTPayload {
   id: number;
@@ -9,10 +7,8 @@ export interface JWTPayload {
   isAdmin: boolean;
 }
 
-export const JWT_SECRET =
-  process.env.JWT_SECRET ||
-  "MDAxZTVhZDQtYzM1NS00YjRjLWE0MjgtZTYyNTQ5OTZlMDk4NjM4ODM3MjE5MTU3MjUzMjY2";
-export const JWT_EXPIRE = process.env.JWT_EXPIRE || "7d";
+export const JWT_SECRET = config.jwt.secret; // Fail-fast validated in env.ts
+export const JWT_EXPIRE = config.jwt.expiresIn;
 
 // Generate JWT token
 export function generateToken(payload: JWTPayload): string {
@@ -25,20 +21,12 @@ export function generateToken(payload: JWTPayload): string {
 // Verify JWT token
 export function verifyToken(token: string): JWTPayload {
   try {
-    const secret = JWT_SECRET as string;
-    const decoded = jwt.verify(token, secret) as JWTPayload;
+  const secret = JWT_SECRET as string;
+  const decoded = jwt.verify(token, secret) as JWTPayload;
     return decoded;
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      throw new Error(`Invalid token: ${error.message}`);
-    }
-    if (error instanceof jwt.TokenExpiredError) {
-      throw new Error('Token expired');
-    }
-    if (error instanceof jwt.NotBeforeError) {
-      throw new Error('Token not active');
-    }
-    throw new Error("Invalid token");
+  // Re-throw preserving original name for middleware mapping
+  throw error;
   }
 }
 

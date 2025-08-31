@@ -6,6 +6,9 @@ import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 import compression from "compression";
 import dotenv from "dotenv";
+import { config } from './config/env';
+import featureFlags from './config/feature-flags';
+import { requestIdMiddleware } from './middleware/request-id.middleware';
 import path from "path";
 
 // Winston logging
@@ -33,7 +36,7 @@ import { notFound } from "./middleware/not-found.middleware";
 import { cacheInfoMiddleware, performanceLogger } from "./middleware/cache.middleware";
 import { CacheService } from "./services/cache.service";
 
-// Load environment variables
+// Load environment variables (already loaded in env.ts, kept for legacy compatibility)
 dotenv.config();
 
 // Create Express app
@@ -43,7 +46,9 @@ const app = express();
 // OPTIMIZACIONES ANTI-429 Y PERFORMANCE
 // ===============================================
 
-// 0. Performance monitoring middleware (debe ir temprano)
+// 0. Request ID & Performance monitoring middleware (debe ir temprano)
+app.use(requestIdMiddleware);
+// 0b. Performance
 app.use(performanceLogger);
 
 // 1. Compresión GZIP para reducir tamaño de respuestas
@@ -122,44 +127,40 @@ if (process.env.NODE_ENV === "development") {
   });
 }
 
-// Security middleware - configuración personalizada para permitir body parsing
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'"],
-        scriptSrcAttr: ["'unsafe-inline'"], // Permitir manejadores de eventos inline
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "blob:", "https:"],
-        connectSrc: ["'self'", "https://api.cezetasolar.com", "https://localhost:*", "http://localhost:*"],
-        objectSrc: ["'none'"],
-        baseUri: ["'self'"],
-      },
-    },
-  })
-);
+// Security middleware - CSP adjustable via feature flag
+const relaxed = featureFlags.relaxedCsp;
+app.use(helmet({
+  contentSecurityPolicy: relaxed ? undefined : {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+    }
+  },
+  crossOriginOpenerPolicy: { policy: 'same-origin' },
+  crossOriginResourcePolicy: { policy: 'same-origin' }
+}));
 
-// CORS configuration - Muy permisivo para testing
-const corsOptions = {
-  origin: true, // Permitir cualquier origen
+// CORS configuration - whitelist from env
+const allowed = config.security.allowedOrigins;
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true); // Non-browser or same-origin
+    if (config.nodeEnv === 'development' && allowed.length === 0) return callback(null, true);
+    if (allowed.includes(origin)) return callback(null, true);
+    return callback(new Error('CORS_NOT_ALLOWED'));
+  },
   credentials: false,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"],
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "Accept",
-    "Origin",
-    "X-Requested-With",
-    "Access-Control-Request-Method",
-    "Access-Control-Request-Headers"
-  ],
+  allowedHeaders: ["Content-Type","Authorization","Accept","Origin","X-Requested-With","Access-Control-Request-Method","Access-Control-Request-Headers"],
   exposedHeaders: ["Content-Range", "X-Content-Range"],
   maxAge: 86400,
   optionsSuccessStatus: 200
-};
-
-app.use(cors(corsOptions));
+}));
 
 // Serve static files (images)
 app.use('/images', express.static(path.join(__dirname, '../public/images')));
@@ -167,29 +168,24 @@ app.use('/images', express.static(path.join(__dirname, '../public/images')));
 // Serve admin tools directory
 app.use('/admin-tools', express.static(path.join(__dirname, '../public/admin-tools')));
 
-// Serve admin panels
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/admin.html'));
-});
-
-// Serve legacy admin panel (productos y categorías)
-app.get('/admin/legacy', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/admin-tools/admin-legacy.html'));
-});
-
-// Serve image manager
-app.get('/admin/images', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/image-manager.html'));
-});
-
-// Serve API testing tools
-app.get('/admin/test-products', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/admin-tools/test-product-stock-management-api.html'));
-});
-
-app.get('/admin/test-images', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/admin-tools/test-image-management-api-v2.html'));
-});
+if (featureFlags.adminPanels) {
+  // Serve admin panels
+  app.get('/admin', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/admin.html'));
+  });
+  app.get('/admin/legacy', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/admin-tools/admin-legacy.html'));
+  });
+  app.get('/admin/images', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/image-manager.html'));
+  });
+  app.get('/admin/test-products', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/admin-tools/test-product-stock-management-api.html'));
+  });
+  app.get('/admin/test-images', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/admin-tools/test-image-management-api-v2.html'));
+  });
+}
 
 // Health check endpoint para Railway
 app.get("/health", (req, res) => {

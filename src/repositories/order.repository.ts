@@ -1,0 +1,338 @@
+import { supabase, log } from '../config';
+import { OrderStatus } from '../types';
+
+export class OrderRepository {
+  async listByUser(userId: string, options: { page?: number; limit?: number; status?: string }) {
+    const page = options.page || 1;
+    const limit = options.limit || 10;
+    const offset = (page - 1) * limit;
+
+    let query = supabase
+      .from('orders')
+      .select(`
+        *,
+        shipping_address:addresses!shipping_address_id(
+          address_line1, city, state
+        ),
+        billing_address:addresses!billing_address_id(
+          address_line1, city, state
+        )
+      `)
+      .eq('user_id', userId);
+
+    if (options.status) {
+      query = query.eq('status', options.status);
+    }
+
+    const { data, error } = await query
+      .range(offset, offset + limit - 1)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Error fetching orders: ${error.message}`);
+    }
+
+    const { count: totalCount, error: countError } = await supabase
+      .from('orders')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId);
+
+    if (countError) {
+      log.warn('Could not get orders total count', { error: countError, module: 'order', userId });
+    }
+
+    return { orders: data || [], total: totalCount || 0, page, limit };
+  }
+
+  async findAdaptiveById(userId: string, id: string) {
+    const queryAttempts = [
+      {
+        name: 'Query 1: unit_price schema completo',
+        select: `
+          *,
+          order_items (
+            id,
+            product_id,
+            quantity,
+            unit_price,
+            products (
+              id,
+              name,
+              price,
+              image_folder
+            )
+          ),
+          payments (
+            id,
+            payment_method,
+            amount,
+            status,
+            payment_id,
+            created_at
+          ),
+          shipping_address:addresses!shipping_address_id(*),
+          billing_address:addresses!billing_address_id(*)
+        `
+      },
+      {
+        name: 'Query 2: price_at_time schema',
+        select: `
+          *,
+          order_items (
+            id,
+            product_id,
+            quantity,
+            price_at_time,
+            products (
+              id,
+              name,
+              image_folder
+            )
+          ),
+          payments (
+            id,
+            payment_method,
+            amount,
+            status,
+            payment_id,
+            created_at
+          ),
+            shipping_address:addresses!shipping_address_id(*),
+            billing_address:addresses!billing_address_id(*)
+        `
+      },
+      {
+        name: 'Query 3: básico sin imágenes',
+        select: `
+          *,
+          order_items (
+            id,
+            product_id,
+            quantity,
+            unit_price,
+            products (
+              id,
+              name
+            )
+          ),
+          payments (
+            id,
+            payment_method,
+            amount,
+            status,
+            payment_id,
+            created_at
+          ),
+          shipping_address:addresses!shipping_address_id(*),
+          billing_address:addresses!billing_address_id(*)
+        `
+      },
+      {
+        name: 'Query 4: INCLUIR order_items - simple',
+        select: `
+          *,
+          order_items (*),
+          shipping_address:addresses!shipping_address_id(*),
+          billing_address:addresses!billing_address_id(*)
+        `
+      }
+    ];
+
+    let order: any = null;
+    let successfulQuery: string | null = null;
+
+    for (const attempt of queryAttempts) {
+      try {
+        log.debug('Attempt order query schema', { module: 'order', attempt: attempt.name, orderId: id });
+        const { data, error } = await supabase
+          .from('orders')
+          .select(attempt.select)
+          .eq('id', id)
+          .eq('user_id', userId)
+          .single();
+        if (!error && data) {
+          log.debug('Order query schema succeeded', { module: 'order', attempt: attempt.name, orderId: id });
+          order = data;
+          successfulQuery = attempt.name;
+          break;
+        } else if (error) {
+          log.debug('Order query schema failed', { module: 'order', attempt: attempt.name, orderId: id, error: error.message });
+        } else {
+          log.debug('Order query schema no order found', { module: 'order', attempt: attempt.name, orderId: id });
+        }
+      } catch (err: any) {
+        log.error('Unexpected error in order query attempt', { module: 'order', attempt: attempt.name, orderId: id, error: err.message });
+      }
+    }
+
+    if (!order) {
+      log.warn('All order query attempts with order_items failed, trying basic fallback', { module: 'order', orderId: id });
+      try {
+        const { data: basicOrder, error: basicError } = await supabase
+          .from('orders')
+          .select(`
+            *,
+            shipping_address:addresses!shipping_address_id(*),
+            billing_address:addresses!billing_address_id(*)
+          `)
+          .eq('id', id)
+          .eq('user_id', userId)
+          .single();
+        if (!basicError && basicOrder) {
+          log.debug('Basic order query succeeded without order_items', { module: 'order', orderId: id });
+          order = basicOrder;
+          successfulQuery = 'Query básico (fallback)';
+          const { data: orderItems, error: itemsError } = await supabase
+            .from('order_items')
+            .select(`
+              *,
+              products (id, name, price, image_folder)
+            `)
+            .eq('order_id', id);
+          if (!itemsError && orderItems) {
+            log.debug('Fetched order_items separately', { module: 'order', orderId: id, items: orderItems.length });
+            order.order_items = orderItems;
+          } else {
+            log.warn('Unable to fetch order_items separately', { module: 'order', orderId: id, error: itemsError?.message });
+            order.order_items = [];
+          }
+        } else {
+          log.debug('Basic order query failed', { module: 'order', orderId: id, error: basicError?.message });
+        }
+      } catch (err: any) {
+        log.error('Unexpected error in basic order query', { module: 'order', orderId: id, error: err.message });
+      }
+    }
+
+    return { order, schema: successfulQuery };
+  }
+
+  async createOrderWithItems(userId: string, params: {
+    cartItems: any[];
+    shipping_address_id?: string;
+    billing_address_id?: string;
+    payment_method?: string;
+    shipping_threshold?: number;
+    shipping_cost?: number;
+  }) {
+    const { cartItems, shipping_address_id, billing_address_id, payment_method, shipping_threshold, shipping_cost } = params;
+
+    const subtotal = cartItems.reduce((sum: number, item: any) => sum + (item.quantity * item.products.price), 0);
+    const currentShippingThreshold = shipping_threshold || 50000;
+    const currentShippingCost = shipping_cost || 13000;
+    const finalShippingAmount = subtotal < currentShippingThreshold ? currentShippingCost : 0;
+    const totalAmount = subtotal + finalShippingAmount;
+    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
+    log.success('Order created', { module: 'order', orderNumber, subtotal, shippingAmount: finalShippingAmount, totalAmount });
+
+    const { data: order, error: orderError } = await supabase
+      .from('orders')
+      .insert({
+        user_id: userId,
+        order_number: orderNumber,
+        subtotal,
+        total_amount: totalAmount,
+        status: OrderStatus.PENDING,
+        shipping_address_id,
+        billing_address_id,
+        payment_method,
+        shipping_threshold: currentShippingThreshold,
+        shipping_cost: currentShippingCost,
+        shipping_amount: finalShippingAmount
+      })
+      .select()
+      .single();
+    if (orderError) {
+      throw new Error(`Error creating order: ${orderError.message}`);
+    }
+
+    let itemsError: any = null;
+    let successfulSchema: string | null = null;
+    log.debug('Creating order items with adaptive schema detection', { module: 'order', orderNumber });
+
+    const schemaAttempts = [
+      {
+        name: 'Schema 1: unit_price + quantity',
+        fields: (item: any) => ({
+          order_id: order.id,
+          product_id: item.product_id,
+            quantity: item.quantity,
+            unit_price: item.products.price
+        })
+      },
+      {
+        name: 'Schema 2: Completo con unit_price',
+        fields: (item: any) => ({
+          order_id: order.id,
+          product_id: item.product_id,
+          quantity: item.quantity,
+          unit_price: item.products.price,
+          total_price: item.quantity * item.products.price,
+          product_name: item.products.name,
+          product_sku: item.products.sku || `SKU-${item.product_id}`
+        })
+      },
+      {
+        name: 'Schema 3: price_at_time variant',
+        fields: (item: any) => ({
+          order_id: order.id,
+          product_id: item.product_id,
+          quantity: item.quantity,
+          price_at_time: item.products.price
+        })
+      },
+      {
+        name: 'Schema 4: Completo con price_at_time',
+        fields: (item: any) => ({
+          order_id: order.id,
+          product_id: item.product_id,
+          quantity: item.quantity,
+          price_at_time: item.products.price,
+          unit_price: item.products.price,
+          total_price: item.quantity * item.products.price,
+          product_name: item.products.name,
+          product_sku: item.products.sku || `SKU-${item.product_id}`
+        })
+      },
+      {
+        name: 'Schema 5: Solo campos básicos',
+        fields: (item: any) => ({
+          order_id: order.id,
+          product_id: item.product_id,
+          quantity: item.quantity
+        })
+      }
+    ];
+
+    for (const schema of schemaAttempts) {
+      try {
+        log.debug('Attempt order items schema', { module: 'order', orderNumber, schema: schema.name });
+        const orderItems = cartItems.map(schema.fields);
+        const { error: attemptError } = await supabase.from('order_items').insert(orderItems);
+        if (!attemptError) {
+          log.debug('Order items schema succeeded', { module: 'order', orderNumber, schema: schema.name });
+          successfulSchema = schema.name;
+          break;
+        } else {
+          log.debug('Order items schema failed', { module: 'order', orderNumber, schema: schema.name, error: attemptError.message });
+          itemsError = attemptError;
+        }
+      } catch (err: any) {
+        log.error('Unexpected error in order items schema', { module: 'order', orderNumber, schema: schema.name, error: err.message });
+        itemsError = err;
+      }
+    }
+
+    if (!successfulSchema) {
+      log.error('All order items schemas failed', { module: 'order', orderNumber, error: itemsError?.message });
+      throw new Error(`Error creating order items: ${itemsError?.message || 'Unknown schema error'}`);
+    }
+
+    log.success('Order items created', { module: 'order', orderNumber, schema: successfulSchema });
+
+    return { order, orderNumber, subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost };
+  }
+}
+
+export const orderRepository = new OrderRepository();

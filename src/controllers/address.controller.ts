@@ -2,7 +2,8 @@ import { Response } from 'express';
 import { createError } from '../middleware/error.middleware';
 import { AuthenticatedRequest } from '../middleware';
 import { CreateAddressDto, UpdateAddressDto, AddressParamsDto } from '../dto/address.dto';
-import { supabase } from '../config/supabase';
+import { supabase, log } from '../config';
+import { addressRepository } from '../repositories';
 import { ApiResponse } from '../types';
 
 export const getAddresses = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -11,26 +12,8 @@ export const getAddresses = async (req: AuthenticatedRequest, res: Response): Pr
   }
 
   try {
-    const { data, error } = await supabase
-      .from('addresses')
-      .select('*')
-      .eq('user_id', req.user.id)
-      .order('is_default', { ascending: false })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw createError.internal(`Database error: ${error.message}`);
-    }
-
-    const response: ApiResponse = {
-      success: true,
-      data: data || [],
-      meta: {
-        total: data?.length || 0
-      }
-    };
-
-    res.status(200).json(response);
+  const data = await addressRepository.list(String(req.user.id));
+  res.status(200).json({ success: true, data, meta: { total: data.length } });
   } catch (error) {
     throw error;
   }
@@ -45,33 +28,12 @@ export const createAddress = async (req: AuthenticatedRequest, res: Response): P
 
   try {
     // If this is set as default, update other addresses to not be default
-    if (addressData.is_default) {
-      await supabase
-        .from('addresses')
-        .update({ is_default: false })
-        .eq('user_id', req.user.id);
+    try {
+      const data = await addressRepository.create(String(req.user.id), addressData as any);
+      res.status(201).json({ success: true, data, message: 'Address created successfully' });
+    } catch (e: any) {
+      throw createError.badRequest(`Failed to create address: ${e.message}`);
     }
-
-    const { data, error } = await supabase
-      .from('addresses')
-      .insert({
-        ...addressData,
-        user_id: req.user.id
-      })
-      .select()
-      .single();
-
-    if (error) {
-      throw createError.badRequest(`Failed to create address: ${error.message}`);
-    }
-
-    const response: ApiResponse = {
-      success: true,
-      data: data,
-      message: 'Address created successfully'
-    };
-
-    res.status(201).json(response);
   } catch (error) {
     throw error;
   }
@@ -87,37 +49,13 @@ export const updateAddress = async (req: AuthenticatedRequest, res: Response): P
 
   try {
     // If this is set as default, update other addresses to not be default
-    if (updateData.is_default) {
-      await supabase
-        .from('addresses')
-        .update({ is_default: false })
-        .eq('user_id', req.user.id)
-        .neq('id', id);
+    try {
+  const data = await addressRepository.update(String(req.user.id), String(id), updateData as any);
+      if (!data) throw createError.notFound('Address not found or you do not have permission to update it');
+      res.status(200).json({ success: true, data, message: 'Address updated successfully' });
+    } catch (e: any) {
+      throw createError.badRequest(`Failed to update address: ${e.message}`);
     }
-
-    const { data, error } = await supabase
-      .from('addresses')
-      .update(updateData)
-      .eq('id', id)
-      .eq('user_id', req.user.id)
-      .select()
-      .single();
-
-    if (error) {
-      throw createError.badRequest(`Failed to update address: ${error.message}`);
-    }
-
-    if (!data) {
-      throw createError.notFound('Address not found or you do not have permission to update it');
-    }
-
-    const response: ApiResponse = {
-      success: true,
-      data: data,
-      message: 'Address updated successfully'
-    };
-
-    res.status(200).json(response);
   } catch (error) {
     throw error;
   }
@@ -131,22 +69,12 @@ export const deleteAddress = async (req: AuthenticatedRequest, res: Response): P
   const { id }: AddressParamsDto = req.params as any;
 
   try {
-    const { error } = await supabase
-      .from('addresses')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', req.user.id);
-
-    if (error) {
-      throw createError.badRequest(`Failed to delete address: ${error.message}`);
+    try {
+  await addressRepository.delete(String(req.user.id), String(id));
+      res.status(200).json({ success: true, message: 'Address deleted successfully' });
+    } catch (e: any) {
+      throw createError.badRequest(`Failed to delete address: ${e.message}`);
     }
-
-    const response: ApiResponse = {
-      success: true,
-      message: 'Address deleted successfully'
-    };
-
-    res.status(200).json(response);
   } catch (error) {
     throw error;
   }
@@ -160,23 +88,13 @@ export const getAddressById = async (req: AuthenticatedRequest, res: Response): 
   const { id }: AddressParamsDto = req.params as any;
 
   try {
-    const { data, error } = await supabase
-      .from('addresses')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', req.user.id)
-      .single();
-
-    if (error || !data) {
+    try {
+  const data = await addressRepository.findById(String(req.user.id), String(id));
+      if (!data) throw createError.notFound('Address not found');
+      res.status(200).json({ success: true, data });
+    } catch (e: any) {
       throw createError.notFound('Address not found');
     }
-
-    const response: ApiResponse = {
-      success: true,
-      data: data
-    };
-
-    res.status(200).json(response);
   } catch (error) {
     throw error;
   }
@@ -191,35 +109,13 @@ export const setDefaultAddress = async (req: AuthenticatedRequest, res: Response
 
   try {
     // First, unset all default addresses for this user
-    await supabase
-      .from('addresses')
-      .update({ is_default: false })
-      .eq('user_id', req.user.id);
-
-    // Then set the specified address as default
-    const { data, error } = await supabase
-      .from('addresses')
-      .update({ is_default: true })
-      .eq('id', id)
-      .eq('user_id', req.user.id)
-      .select()
-      .single();
-
-    if (error) {
-      throw createError.badRequest(`Failed to set default address: ${error.message}`);
+    try {
+  const data = await addressRepository.setDefault(String(req.user.id), String(id));
+      if (!data) throw createError.notFound('Address not found or you do not have permission to modify it');
+      res.status(200).json({ success: true, data, message: 'Default address updated successfully' });
+    } catch (e: any) {
+      throw createError.badRequest(`Failed to set default address: ${e.message}`);
     }
-
-    if (!data) {
-      throw createError.notFound('Address not found or you do not have permission to modify it');
-    }
-
-    const response: ApiResponse = {
-      success: true,
-      data: data,
-      message: 'Default address updated successfully'
-    };
-
-    res.status(200).json(response);
   } catch (error) {
     throw error;
   }

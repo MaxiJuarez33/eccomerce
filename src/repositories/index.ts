@@ -4,3 +4,4 @@ export * from './entities.repository';
 export { CategoryRepository, categoryRepository } from './category.repository';
 export { WishlistRepository, wishlistRepository } from './wishlist.repository';
 export { OrderRepository, orderRepository } from './order.repository';
+export { CartRepository, cartRepository } from './cart.repository';

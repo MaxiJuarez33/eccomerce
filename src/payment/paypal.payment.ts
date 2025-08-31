@@ -1,3 +1,4 @@
+import { log } from '../config';
 /**
  * PayPal Payment Provider
  * Base implementation for PayPal integration
@@ -67,7 +68,7 @@ export class PayPalProvider implements IPaymentProvider {
       throw new Error('PayPal provider not yet implemented');
 
     } catch (error: any) {
-      console.error('PayPal createPaymentIntent error:', error);
+  log.error('PayPal createPaymentIntent error', { error, module: 'payment', provider: 'paypal' });
       return this.createErrorResponse(
         'PAYMENT_CREATION_FAILED',
         error.message || 'Failed to create payment intent',
@@ -89,7 +90,7 @@ export class PayPalProvider implements IPaymentProvider {
       throw new Error('PayPal provider not yet implemented');
 
     } catch (error: any) {
-      console.error('PayPal verifyPayment error:', error);
+  log.error('PayPal verifyPayment error', { error, module: 'payment', provider: 'paypal', paymentId });
       return this.createErrorResponse(
         'PAYMENT_VERIFICATION_FAILED',
         error.message || 'Failed to verify payment',
@@ -116,7 +117,7 @@ export class PayPalProvider implements IPaymentProvider {
       throw new Error('PayPal provider not yet implemented');
 
     } catch (error: any) {
-      console.error('PayPal refundPayment error:', error);
+  log.error('PayPal refundPayment error', { error, module: 'payment', provider: 'paypal' });
       return this.createErrorResponse(
         'REFUND_FAILED',
         error.message || 'Failed to refund payment',
@@ -138,7 +139,7 @@ export class PayPalProvider implements IPaymentProvider {
       throw new Error('PayPal provider not yet implemented');
 
     } catch (error: any) {
-      console.error('PayPal getRefund error:', error);
+  log.error('PayPal getRefund error', { error, module: 'payment', provider: 'paypal', refundId });
       return this.createErrorResponse(
         'GET_REFUND_FAILED',
         error.message || 'Failed to get refund',
@@ -154,7 +155,7 @@ export class PayPalProvider implements IPaymentProvider {
       return true;
 
     } catch (error) {
-      console.error('PayPal webhook signature verification failed:', error);
+  log.error('PayPal webhook signature verification failed', { error, module: 'payment', provider: 'paypal' });
       return false;
     }
   }
@@ -170,7 +171,7 @@ export class PayPalProvider implements IPaymentProvider {
       };
 
     } catch (error: any) {
-      console.error('PayPal processWebhook error:', error);
+  log.error('PayPal processWebhook error', { error, module: 'payment', provider: 'paypal' });
       return {
         processed: false,
         error: error.message
@@ -202,7 +203,7 @@ export class PayPalProvider implements IPaymentProvider {
       return true;
 
     } catch (error) {
-      console.error('PayPal health check failed:', error);
+  log.error('PayPal health check failed', { error, module: 'payment', provider: 'paypal' });
       return false;
     }
   }

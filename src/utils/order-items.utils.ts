@@ -1,6 +1,5 @@
 // Utility para crear order items de forma adaptativa
-import { supabase } from '../config/supabase';
-import { log } from '../config/logger';
+import { supabase, log } from '../config';
 
 export interface CartItem {
   product_id: string;

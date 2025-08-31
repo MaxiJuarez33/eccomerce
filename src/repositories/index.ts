@@ -1,0 +1,5 @@
+export { ProductRepository, productRepository } from './product.repository';
+export * from './generic.repository';
+export * from './entities.repository';
+export { CategoryRepository, categoryRepository } from './category.repository';
+export { WishlistRepository, wishlistRepository } from './wishlist.repository';

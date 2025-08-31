@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { log } from '../config/logger';
+import { log } from '../config';
 
 /**
  * Test controller for Winston logging system

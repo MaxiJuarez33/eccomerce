@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware/auth.middleware';
+import { authenticate, requireAdmin } from '../middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { validateDto, validateParams } from '../middleware/validation.middleware';
 import { 

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate } from '../middleware';
 import { validateDto, validateParams } from '../middleware/validation.middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { AddToCartDto, UpdateCartItemDto, CartItemParamsDto } from '../dto/cart.dto';

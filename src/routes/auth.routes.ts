@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { log } from '../config/logger';
-import { authenticate } from '../middleware/auth.middleware';
+import { log } from '../config';
+import { authenticate } from '../middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { validateDto } from '../middleware/validation.middleware';
 import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';

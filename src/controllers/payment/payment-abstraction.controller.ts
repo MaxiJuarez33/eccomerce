@@ -4,7 +4,7 @@
  */
 
 import { Request, Response } from 'express';
-import { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import { AuthenticatedRequest } from '../../middleware';
 import { createError } from '../../middleware/error.middleware';
 import { paymentService } from '../../services/payment.service';
 import { PaymentFactory } from '../../payment/payment.factory';

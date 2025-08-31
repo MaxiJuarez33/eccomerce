@@ -1,8 +1,7 @@
-import { supabase } from '../config/supabase';
+import { supabase, log } from '../config';
 import { CreateProductDto, UpdateProductDto } from '../dto/product.dto';
-import { createError } from '../middleware/error.middleware';
-import { log } from '../config/logger';
-import { generateSlug } from '../utils/slug.util';
+import { createError } from '../middleware';
+import { generateSlug } from '../utils';
 
 export interface ProductFilter {
   category?: string | string[];

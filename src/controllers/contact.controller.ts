@@ -8,7 +8,7 @@ import {
   INQUIRY_TYPES 
 } from '../dto/contact.dto';
 import { ApiResponse } from '../types';
-import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { AuthenticatedRequest } from '../middleware';
 import { getOrderEmailService, ContactEmailData, ContactReplyEmailData } from '../services/email';
 
 // Crear mensaje de contacto (público - sin autenticación)

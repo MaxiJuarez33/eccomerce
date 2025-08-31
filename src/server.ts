@@ -1,7 +1,7 @@
 import app from './app';
-import { initializeDatabases, testDatabaseConnection, closeDatabases } from './config/database-new';
+import { initializeDatabases, testDatabaseConnection, closeDatabases, log } from './config';
 import dotenv from 'dotenv';
-import { log } from './config/logger';
+import { metrics } from './metrics/metrics';
 
 // Load environment variables
 dotenv.config();
@@ -23,13 +23,33 @@ async function startServer() {
     }
 
     // Start the server
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       log.info('Server started', { module: 'server', port: PORT, env: process.env.NODE_ENV || 'development' });
       log.info('Health endpoint available', { module: 'server', url: `/health` });
       if (process.env.NODE_ENV === 'development') {
         log.info('API Base URL', { module: 'server', url: `/api` });
       }
     });
+    // Graceful shutdown helper
+    const shutdown = async (signal: string) => {
+      log.info('Shutdown initiated', { module: 'server', signal });
+      const timeout = setTimeout(() => {
+        log.error('Forced shutdown after timeout', { module: 'server' });
+        process.exit(1);
+      }, 10_000).unref();
+      server.close(async err => {
+        if (err) {
+          log.error('Error closing HTTP server', { error: err, module: 'server' });
+        }
+        log.info('Waiting for in-flight requests to drain', { inFlight: (metrics as any)._requestsInFlight });
+        await closeDatabases();
+        clearTimeout(timeout);
+        log.info('Shutdown complete', { module: 'server' });
+        process.exit(0);
+      });
+    };
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
   } catch (error) {
     log.error('Failed to start server', { error, module: 'server' });
     process.exit(1);
@@ -49,17 +69,7 @@ process.on('uncaughtException', (err: Error) => {
 });
 
 // Graceful shutdown
-process.on('SIGTERM', async () => {
-  log.info('SIGTERM signal received: closing HTTP server', { module: 'process' });
-  await closeDatabases();
-  process.exit(0);
-});
-
-process.on('SIGINT', async () => {
-  log.info('SIGINT signal received: closing HTTP server', { module: 'process' });
-  await closeDatabases();
-  process.exit(0);
-});
+// Signal handlers moved into startServer for proper server reference
 
 // Start the server
 startServer();

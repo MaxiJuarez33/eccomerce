@@ -1,12 +1,11 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/supabase'; // legacy direct for some ops (to be removed fully)
-import { productRepository } from '../repositories/product.repository';
-import { createError } from '../middleware/error.middleware';
+import { supabase, log } from '../config'; // legacy direct for some ops (to be removed fully)
+import { productRepository } from '../repositories';
+import { createError } from '../middleware';
 import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/product.dto';
 import { ApiResponse } from '../types';
-import { CacheService, CACHE_TIMES } from '../services/cache.service';
-import { log } from '../config/logger';
-import { generateSlug } from '../utils/slug.util';
+import { CacheService, CACHE_TIMES } from '../services';
+import { generateSlug } from '../utils';
 
 // Helper function to remove null values from an object
 const removeNullValues = (obj: any): any => {

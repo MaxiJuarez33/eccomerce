@@ -3,7 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { log } from '../config/logger';
+import { log } from '../config';
 
 /**
  * Middleware para webhooks de MercadoPago

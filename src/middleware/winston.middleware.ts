@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { log } from '../config/logger';
+import { log } from '../config';
 
 // Extender la interfaz Request para incluir contexto de logging
 declare global {

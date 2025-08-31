@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ShippingController } from '../controllers/shipping.controller';
-import { authenticate, requireAdmin } from '../middleware/auth.middleware';
+import { authenticate, requireAdmin } from '../middleware';
 
 const router = Router();
 const shippingController = new ShippingController();

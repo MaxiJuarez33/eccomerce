@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { createError } from '../middleware/error.middleware';
-import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { AuthenticatedRequest } from '../middleware';
 import { CreateAddressDto, UpdateAddressDto, AddressParamsDto } from '../dto/address.dto';
 import { supabase } from '../config/supabase';
 import { ApiResponse } from '../types';

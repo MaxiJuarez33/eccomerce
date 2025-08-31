@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { createError } from '../../middleware/error.middleware';
-import { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import { AuthenticatedRequest } from '../../middleware';
 import { supabase } from '../../config/supabase';
 import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
 import { createPaymentPreference, getPaymentById, getMerchantOrderById } from '../../config/mercadopago';

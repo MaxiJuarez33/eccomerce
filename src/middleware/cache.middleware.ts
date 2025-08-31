@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { CacheService } from '../services/cache.service';
+import { CacheService } from '../services';
 
 // Middleware para agregar headers de cache info
 export const cacheInfoMiddleware = (req: Request, res: Response, next: NextFunction) => {

@@ -1,7 +1,7 @@
 // src/controllers/payment/status.controller.ts
 import { Request, Response } from 'express';
 import { createError } from '../../middleware/error.middleware';
-import { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import { AuthenticatedRequest } from '../../middleware';
 import { supabase } from '../../config/supabase';
 import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
 import { getPaymentById } from '../../config/mercadopago';

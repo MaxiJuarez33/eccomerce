@@ -5,10 +5,10 @@ import { supabase } from '../config/supabase';
 import { createError } from '../middleware/error.middleware';
 import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';
 import { ApiResponse } from '../types';
-import { AuthenticatedRequest } from '../middleware/auth.middleware';
-import { log } from '../config/logger';
+import { AuthenticatedRequest } from '../middleware';
+import { log } from '../config';
 import { generateToken } from '../config/jwt';
-import { CacheService, CACHE_TIMES } from '../services/cache.service';
+import { CacheService, CACHE_TIMES } from '../services';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   log.auth('Register attempt started', {

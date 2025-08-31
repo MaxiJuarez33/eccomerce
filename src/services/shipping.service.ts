@@ -8,7 +8,7 @@ import {
   ShippingStatus 
 } from '../dto/shipping.dto';
 import { validateStatusTransition } from '../utils/shipping-status.utils';
-import { log } from '../config/logger';
+import { log } from '../config';
 
 export class ShippingService {
     /**

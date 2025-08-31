@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware/auth.middleware';
+import { authenticate, requireAdmin } from '../middleware';
 import { validateDto, validateQuery, validateParams } from '../middleware/validation.middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { CreateCategoryDto, UpdateCategoryDto, GetCategoriesQueryDto, CategoryParamsDto } from '../dto/category.dto';

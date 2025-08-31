@@ -1,7 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin, optionalAuth } from '../middleware/auth.middleware';
-import { validateDto, validateQuery, validateParams } from '../middleware/validation.middleware';
-import { asyncHandler } from '../middleware/error.middleware';
+import { authenticate, requireAdmin, optionalAuth, validateDto, validateQuery, validateParams, asyncHandler } from '../middleware';
 import { CreateProductDto, UpdateProductDto, GetProductsQueryDto, ProductParamsDto } from '../dto/product.dto';
 import * as productController from '../controllers/product-supabase.controller';
 

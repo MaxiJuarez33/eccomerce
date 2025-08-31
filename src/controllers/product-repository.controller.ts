@@ -7,7 +7,7 @@ import { Request, Response } from 'express';
 import { createError } from '../middleware/error.middleware';
 import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/product.dto';
 import { ApiResponse } from '../types';
-import { CacheService, CACHE_TIMES } from '../services/cache.service';
+import { CacheService, CACHE_TIMES } from '../services';
 import { getProductRepository, getCategoryRepository } from '../services/repository.service';
 import { Product } from '../repositories/entities.repository';
 import { QueryFilter } from '../interfaces/database.interface';

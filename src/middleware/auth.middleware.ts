@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from "express";
-import { verifyToken, extractTokenFromHeader } from "../config/jwt";
-import { createError } from "./error.middleware";
-import { supabase } from "../config/supabase";
-import { CacheService, CACHE_TIMES } from "../services/cache.service";
+import { verifyToken, extractTokenFromHeader, supabase } from "../config";
+import { createError } from "."; // from barrel index in middleware
+import { CacheService, CACHE_TIMES } from "../services";
 
 export interface AuthenticatedRequest extends Request {
   user?: {

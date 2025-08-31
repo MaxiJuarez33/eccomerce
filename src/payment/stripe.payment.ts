@@ -1,3 +1,4 @@
+import { log } from '../config';
 /**
  * Stripe Payment Provider
  * Base implementation for Stripe integration
@@ -62,7 +63,7 @@ export class StripeProvider implements IPaymentProvider {
       throw new Error('Stripe provider not yet implemented');
 
     } catch (error: any) {
-      console.error('Stripe createPaymentIntent error:', error);
+  log.error('Stripe createPaymentIntent error', { error, module: 'payment', provider: 'stripe' });
       return this.createErrorResponse(
         'PAYMENT_CREATION_FAILED',
         error.message || 'Failed to create payment intent',
@@ -83,7 +84,7 @@ export class StripeProvider implements IPaymentProvider {
       throw new Error('Stripe provider not yet implemented');
 
     } catch (error: any) {
-      console.error('Stripe verifyPayment error:', error);
+  log.error('Stripe verifyPayment error', { error, module: 'payment', provider: 'stripe', paymentId });
       return this.createErrorResponse(
         'PAYMENT_VERIFICATION_FAILED',
         error.message || 'Failed to verify payment',
@@ -107,7 +108,7 @@ export class StripeProvider implements IPaymentProvider {
       throw new Error('Stripe provider not yet implemented');
 
     } catch (error: any) {
-      console.error('Stripe refundPayment error:', error);
+  log.error('Stripe refundPayment error', { error, module: 'payment', provider: 'stripe' });
       return this.createErrorResponse(
         'REFUND_FAILED',
         error.message || 'Failed to refund payment',
@@ -128,7 +129,7 @@ export class StripeProvider implements IPaymentProvider {
       throw new Error('Stripe provider not yet implemented');
 
     } catch (error: any) {
-      console.error('Stripe getRefund error:', error);
+  log.error('Stripe getRefund error', { error, module: 'payment', provider: 'stripe', refundId });
       return this.createErrorResponse(
         'GET_REFUND_FAILED',
         error.message || 'Failed to get refund',
@@ -148,7 +149,7 @@ export class StripeProvider implements IPaymentProvider {
       return true;
 
     } catch (error) {
-      console.error('Stripe webhook signature verification failed:', error);
+  log.error('Stripe webhook signature verification failed', { error, module: 'payment', provider: 'stripe' });
       return false;
     }
   }
@@ -164,7 +165,7 @@ export class StripeProvider implements IPaymentProvider {
       };
 
     } catch (error: any) {
-      console.error('Stripe processWebhook error:', error);
+  log.error('Stripe processWebhook error', { error, module: 'payment', provider: 'stripe' });
       return {
         processed: false,
         error: error.message
@@ -195,7 +196,7 @@ export class StripeProvider implements IPaymentProvider {
       return true;
 
     } catch (error) {
-      console.error('Stripe health check failed:', error);
+  log.error('Stripe health check failed', { error, module: 'payment', provider: 'stripe' });
       return false;
     }
   }

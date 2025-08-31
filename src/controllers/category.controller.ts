@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/supabase';
-import { createError } from '../middleware/error.middleware';
+import { supabase, log } from '../config';
+import { createError } from '../middleware';
 import { GetCategoriesQueryDto, CreateCategoryDto, UpdateCategoryDto } from '../dto/category.dto';
 import { ApiResponse } from '../types';
-import { CacheService, CACHE_TIMES, invalidateCache } from '../services/cache.service';
+import { CacheService, CACHE_TIMES, invalidateCache } from '../services';
+import { categoryRepository } from '../repositories';
 
 // Helper function to generate slug from category name
 const generateSlug = (name: string): string => {
@@ -17,8 +18,7 @@ const generateSlug = (name: string): string => {
 
 // Public function to get all categories (for product filtering)
 export const getCategories = async (req: Request, res: Response): Promise<void> => {
-  console.log('📂 Getting categories with Supabase API');
-  console.log('Query:', req.query);
+  log.debug('Fetching categories', { module: 'category', query: req.query });
   const { search, page = 1, limit = 50, parent_id }: GetCategoriesQueryDto = req.query as any;
   
   try {
@@ -32,51 +32,21 @@ export const getCategories = async (req: Request, res: Response): Promise<void> 
     );    // Verificar cache primero
     const cachedCategories = CacheService.get(cacheKey);
     if (cachedCategories) {
-      console.log('📦 Returning cached categories');
+      log.debug('Categories cache hit', { module: 'category' });
       res.locals.cacheHit = true;
       res.json(cachedCategories);
       return;
     }
-
-    console.log('🔍 Fetching categories from Supabase');
-    
-    let query = supabase
-      .from('categories')
-      .select('*');
-
-    // Filter by parent category if provided
-    if (parent_id !== undefined) {
-      query = query.eq('parent_id', parent_id);
-    }
-
-    // Search functionality
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
-    }
-
-    // Pagination
     const pageNum = parseInt(page.toString()) || 1;
     const limitNum = parseInt(limit.toString()) || 50;
-    const offset = (pageNum - 1) * limitNum;
-
-    query = query
-      .range(offset, offset + limitNum - 1)
-      .order('name', { ascending: true });
-
-    const { data: categories, error } = await query;
-
+    const { data: categories, error } = await categoryRepository.findMany({ search, page: pageNum, limit: limitNum, parent_id });
     if (error) {
-      console.error('❌ Supabase query error:', error);
+      log.error('Error querying categories', { error, module: 'category' });
       throw createError.internal('Error fetching categories');
     }
-
-    // Get total count for pagination
-    const { count: totalCount, error: countError } = await supabase
-      .from('categories')
-      .select('*', { count: 'exact', head: true });
-
+    const { count: totalCount, error: countError } = await categoryRepository.countAll();
     if (countError) {
-      console.warn('⚠️ Could not get total count:', countError);
+      log.warn('Could not get categories count', { error: countError, module: 'category' });
     }
 
     const response: ApiResponse<any> = {
@@ -95,14 +65,14 @@ export const getCategories = async (req: Request, res: Response): Promise<void> 
     res.locals.cacheHit = false;
     res.json(response);
   } catch (error) {
-    console.error('❌ Error in getCategories:', error);
+  log.error('Error in getCategories', { error, module: 'category' });
     throw createError.internal('Error fetching categories');
   }
 };
 
 export const getCategoryById = async (req: Request, res: Response): Promise<void> => {
-  console.log('📂 Getting category by ID with Supabase API');
   const { id } = req.params;
+  log.debug('Fetching category by id', { module: 'category', id });
 
   try {
     const { data: category, error } = await supabase
@@ -114,7 +84,6 @@ export const getCategoryById = async (req: Request, res: Response): Promise<void
     if (error || !category) {
       throw createError.notFound('Category not found');
     }
-
     const response: ApiResponse<any> = {
       success: true,
       data: category
@@ -122,14 +91,14 @@ export const getCategoryById = async (req: Request, res: Response): Promise<void
 
     res.json(response);
   } catch (error) {
-    console.error('❌ Error in getCategoryById:', error);
+  log.error('Error in getCategoryById', { error, module: 'category', id });
     throw error;
   }
 };
 
 // Admin functions
 export const createCategory = async (req: Request, res: Response): Promise<void> => {
-  console.log('📂 Creating category with Supabase');
+  log.debug('Creating category', { module: 'category' });
   
   try {
     const {
@@ -144,68 +113,41 @@ export const createCategory = async (req: Request, res: Response): Promise<void>
     // Make slug unique if necessary
     let uniqueSlug = baseSlug;
     let slugCounter = 1;
-    while (true) {
-      const { data: slugCheck, error: slugError } = await supabase
-        .from('categories')
-        .select('id')
-        .eq('slug', uniqueSlug)
-        .single();
-
-      if (slugError && slugError.code !== 'PGRST116') {
-        console.error('❌ Error checking slug:', slugError);
+    while (true) { // uniqueness check via repository generateUniqueSlug equivalent
+      const { data: slugCheck, error: slugError } = await supabase.from('categories').select('id').eq('slug', uniqueSlug).single();
+      if (slugError && (slugError as any).code !== 'PGRST116') {
+        log.error('Error checking slug', { error: slugError });
         throw createError.internal('Error checking slug uniqueness');
       }
-
-      if (!slugCheck) break; // Slug is unique
+      if (!slugCheck) break;
       uniqueSlug = `${baseSlug}-${slugCounter}`;
       slugCounter++;
     }
-
-    // Create category
-    const { data: category, error: insertError } = await supabase
-      .from('categories')
-      .insert({
-        name,
-        slug: uniqueSlug,
-        description,
-        parent_id
-      })
-      .select()
-      .single();
-
-    if (insertError) {
-      console.error('❌ Error creating category:', insertError);
-      console.error('❌ Supabase error details:', JSON.stringify(insertError, null, 2));
-      throw createError.internal(`Error creating category: ${insertError.message}`);
-    }
+    const category = await categoryRepository.createCategory({ name, description, parent_id } as any);
 
     const response: ApiResponse<any> = {
       success: true,
       message: 'Category created successfully',
       data: category
     };    // Invalidate cache for categories
-    invalidateCache.categories();
+  invalidateCache.categories();
 
     res.status(201).json(response);
   } catch (error) {
-    console.error('❌ Error in createCategory:', error);
+  log.error('Error in createCategory', { error, module: 'category' });
     throw error;
   }
 };
 
 export const updateCategory = async (req: Request, res: Response): Promise<void> => {
-  console.log('📂 Updating category with Supabase');
   const { id } = req.params;
+  log.debug('Updating category', { module: 'category', id });
   
   try {
     const updateData: UpdateCategoryDto = req.body;
 
     // Check if category exists
-    const { data: existingCategory, error: categoryError } = await supabase
-      .from('categories')
-      .select('*')
-      .eq('id', id)
-      .single();
+  const { data: existingCategory, error: categoryError } = await supabase.from('categories').select('*').eq('id', id).single();
 
     if (categoryError || !existingCategory) {
       console.error('❌ Error finding category:', categoryError);
@@ -229,7 +171,7 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
           .single();
 
         if (slugError && slugError.code !== 'PGRST116') {
-          console.error('❌ Error checking slug:', slugError);
+          log.error('Error checking slug', { error: slugError, module: 'category' });
           throw createError.internal('Error checking slug uniqueness');
         }
 
@@ -252,15 +194,10 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
     }
 
     // Update category
-    const { data: updatedCategory, error: updateError } = await supabase
-      .from('categories')
-      .update(updateObject)
-      .eq('id', id)
-      .select()
-      .single();
+  const { data: updatedCategory, error: updateError } = await supabase.from('categories').update(updateObject).eq('id', id).select().single();
 
     if (updateError) {
-      console.error('❌ Error updating category:', updateError);
+  log.error('Error updating category', { error: updateError, id, module: 'category' });
       throw createError.internal('Error updating category');
     }
 
@@ -269,41 +206,33 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
       message: 'Category updated successfully',
       data: updatedCategory
     };    // Invalidate cache for categories
-    invalidateCache.categories();
+  invalidateCache.categories();
 
     res.json(response);
   } catch (error) {
-    console.error('❌ Error in updateCategory:', error);
+  log.error('Error in updateCategory', { error, id, module: 'category' });
     throw error;
   }
 };
 
 export const deleteCategory = async (req: Request, res: Response): Promise<void> => {
-  console.log('📂 Deleting category with Supabase');
   const { id } = req.params;
+  log.debug('Deleting category', { module: 'category', id });
 
   try {
     // Check if category exists
-    const { data: existingCategory, error: categoryError } = await supabase
-      .from('categories')
-      .select('id, name')
-      .eq('id', id)
-      .single();
+  const { data: existingCategory, error: categoryError } = await supabase.from('categories').select('id, name').eq('id', id).single();
 
     if (categoryError || !existingCategory) {
-      console.error('❌ Category not found for deletion:', categoryError);
+  log.warn('Category not found for deletion', { error: categoryError, id, module: 'category' });
       throw createError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
     }
 
     // Check if category has products associated with it
-    const { data: productsUsingCategory, error: productsError } = await supabase
-      .from('products')
-      .select('id')
-      .eq('category_id', id)
-      .limit(1);
+  const { data: productsUsingCategory, error: productsError } = await supabase.from('products').select('id').eq('category_id', id).limit(1);
 
     if (productsError) {
-      console.error('❌ Error checking category usage:', productsError);
+  log.error('Error checking category usage', { error: productsError, id, module: 'category' });
       throw createError.internal('Error checking category usage');
     }    if (productsUsingCategory && productsUsingCategory.length > 0) {
       throw createError.badRequest('Cannot delete category that has products associated with it', 'CATEGORY_IN_USE');
@@ -313,13 +242,10 @@ export const deleteCategory = async (req: Request, res: Response): Promise<void>
     // This can be added later if hierarchical categories are needed
 
     // Delete category (hard delete since categories should be manageable)
-    const { error: deleteError } = await supabase
-      .from('categories')
-      .delete()
-      .eq('id', id);
+  const { error: deleteError } = await supabase.from('categories').delete().eq('id', id);
 
     if (deleteError) {
-      console.error('❌ Error deleting category:', deleteError);
+  log.error('Error deleting category', { error: deleteError, id, module: 'category' });
       throw createError.internal('Error deleting category');
     }
 
@@ -331,11 +257,11 @@ export const deleteCategory = async (req: Request, res: Response): Promise<void>
         name: existingCategory.name
       }
     };    // Invalidate cache for categories
-    invalidateCache.categories();
+  invalidateCache.categories();
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in deleteCategory:', error);
+  log.error('Error in deleteCategory', { error, id, module: 'category' });
     throw error;
   }
 };

@@ -13,6 +13,7 @@ import { MercadoPagoProvider } from './mercadopago.payment.js';
 import { StripeProvider } from './stripe.payment.js';
 import { PayPalProvider } from './paypal.payment.js';
 import { MockPaymentProvider } from './mock.payment.js';
+import { log } from '../config';
 
 export class PaymentFactory {
   private static instances: Map<PaymentProvider, IPaymentProvider> = new Map();
@@ -203,7 +204,7 @@ export class PaymentFactory {
       try {
         results[provider] = await instance.healthCheck();
       } catch (error) {
-        console.error(`Health check failed for ${provider}:`, error);
+  log.error('Payment provider health check failed', { error, provider, module: 'payment' });
         results[provider] = false;
       }
     }

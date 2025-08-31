@@ -5,14 +5,12 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import compression from "compression";
 import dotenv from "dotenv";
-import { config } from './config/env';
-import featureFlags from './config/feature-flags';
-import { requestIdMiddleware } from './middleware/request-id.middleware';
+import { config, log, featureFlags } from './config';
+import { requestIdMiddleware, addRequestContext, httpLogger, errorLogger, cacheInfoMiddleware, performanceLogger } from './middleware';
 import path from "path";
+import { metricsMiddleware, metrics } from './metrics/metrics';
 
-// Winston logging
-import { log } from "./config/logger";
-import { addRequestContext, httpLogger, errorLogger } from "./middleware/winston.middleware";
+// Winston logging now via barrel
 
 // Import routes
 import authRoutes from "./routes/auth.routes";
@@ -30,10 +28,8 @@ import shippingRoutes from "./routes/shipping.routes";
 import logTestRoutes from "./routes/log-test.routes";
 
 // Import middleware
-import { errorHandler } from "./middleware/error.middleware";
-import { notFound } from "./middleware/not-found.middleware";
-import { cacheInfoMiddleware, performanceLogger } from "./middleware/cache.middleware";
-import { CacheService } from "./services/cache.service";
+import { errorHandler, notFound } from "./middleware";
+import { CacheService } from "./services";
 
 // Load environment variables (already loaded in env.ts, kept for legacy compatibility)
 dotenv.config();
@@ -47,6 +43,7 @@ const app = express();
 
 // 0. Request ID & Performance monitoring middleware (debe ir temprano)
 app.use(requestIdMiddleware);
+app.use(metricsMiddleware);
 // 0b. Performance
 app.use(performanceLogger);
 
@@ -203,6 +200,11 @@ app.get("/health", (req, res) => {
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
   });
+});
+
+// Status endpoint avanzado
+app.get('/status', (req, res) => {
+  res.status(200).json(metrics.snapshot());
 });
 
 // Test endpoint para verificar el body parsing

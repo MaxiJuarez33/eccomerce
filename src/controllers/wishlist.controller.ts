@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/supabase';
-import { createError } from '../middleware/error.middleware';
+import { log } from '../config';
+import { createError } from '../middleware';
+import { wishlistRepository } from '../repositories';
 import { ApiResponse } from '../types';
 
 /**
@@ -14,29 +15,11 @@ export const getWishlist = async (req: Request, res: Response) => {
       throw createError.unauthorized('User not authenticated');
     }
 
-    console.log(`📋 Getting wishlist for user: ${userId}`);
+  log.debug('Getting wishlist for user', { module: 'wishlist', userId });
 
-    // Obtener wishlist con detalles de productos
-    const { data: wishlistItems, error } = await supabase
-      .from('wishlist')
-      .select(`
-        id,
-        product_id,
-        created_at,
-        products (
-          id,
-          name,
-          slug,
-          price,
-          stock_quantity,
-          is_active
-        )
-      `)
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
+    const { data: wishlistItems, error } = await wishlistRepository.getUserWishlist(userId);
     if (error) {
-      console.error('❌ Error fetching wishlist:', error);
+      log.error('Error fetching wishlist', { error, module: 'wishlist', userId });
       throw createError.internal('Error fetching wishlist');
     }
 
@@ -51,7 +34,7 @@ export const getWishlist = async (req: Request, res: Response) => {
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in getWishlist:', error);
+    log.error('Error in getWishlist', { error, module: 'wishlist' });
     throw error;
   }
 };
@@ -68,48 +51,12 @@ export const addToWishlist = async (req: Request, res: Response) => {
       throw createError.unauthorized('User not authenticated');
     }
 
-    console.log(`💖 Adding product ${product_id} to wishlist for user: ${userId}`);
+  log.debug('Adding product to wishlist', { module: 'wishlist', userId, product_id });
 
     // Verificar que el producto existe y está activo
-    const { data: product, error: productError } = await supabase
-      .from('products')
-      .select('id, name, is_active')
-      .eq('id', product_id)
-      .eq('is_active', true)
-      .single();
+  const wishlistItem = await wishlistRepository.addItem(userId, product_id);
 
-    if (productError || !product) {
-      throw createError.notFound('Product not found or inactive');
-    }
-
-    // Verificar si el producto ya está en la wishlist
-    const { data: existingItem } = await supabase
-      .from('wishlist')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('product_id', product_id)
-      .single();
-
-    if (existingItem) {
-      throw createError.conflict('Product already in wishlist');
-    }
-
-    // Agregar a wishlist
-    const { data: wishlistItem, error: insertError } = await supabase
-      .from('wishlist')
-      .insert({
-        user_id: userId,
-        product_id: product_id
-      })
-      .select()
-      .single();
-
-    if (insertError) {
-      console.error('❌ Error adding to wishlist:', insertError);
-      throw createError.internal('Error adding product to wishlist');
-    }
-
-    console.log(`✅ Product ${product_id} added to wishlist successfully`);
+  log.success('Product added to wishlist', { module: 'wishlist', userId, product_id });
 
     const response: ApiResponse = {
       success: true,
@@ -119,7 +66,8 @@ export const addToWishlist = async (req: Request, res: Response) => {
 
     res.status(201).json(response);
   } catch (error) {
-    console.error('❌ Error in addToWishlist:', error);
+    const userId = (req as any).user?.id;
+    log.error('Error in addToWishlist', { error, module: 'wishlist', userId });
     throw error;
   }
 };
@@ -140,33 +88,11 @@ export const removeFromWishlist = async (req: Request, res: Response) => {
       throw createError.badRequest('Invalid wishlist item ID');
     }
 
-    console.log(`🗑️ Removing wishlist item ${wishlistItemId} for user: ${userId}`);
+  log.debug('Removing wishlist item', { module: 'wishlist', userId, wishlistItemId });
 
-    // Verificar que el item existe y pertenece al usuario
-    const { data: existingItem, error: fetchError } = await supabase
-      .from('wishlist')
-      .select('id, product_id')
-      .eq('id', wishlistItemId)
-      .eq('user_id', userId)
-      .single();
+  await wishlistRepository.removeItem(userId, wishlistItemId);
 
-    if (fetchError || !existingItem) {
-      throw createError.notFound('Wishlist item not found');
-    }
-
-    // Eliminar de wishlist
-    const { error: deleteError } = await supabase
-      .from('wishlist')
-      .delete()
-      .eq('id', wishlistItemId)
-      .eq('user_id', userId);
-
-    if (deleteError) {
-      console.error('❌ Error removing from wishlist:', deleteError);
-      throw createError.internal('Error removing product from wishlist');
-    }
-
-    console.log(`✅ Wishlist item ${wishlistItemId} removed successfully`);
+  log.success('Wishlist item removed', { module: 'wishlist', userId, wishlistItemId });
 
     const response: ApiResponse = {
       success: true,
@@ -175,7 +101,9 @@ export const removeFromWishlist = async (req: Request, res: Response) => {
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in removeFromWishlist:', error);
+    const userId = (req as any).user?.id;
+    const wishlistItemId = parseInt(req.params.id);
+    log.error('Error in removeFromWishlist', { error, module: 'wishlist', userId, wishlistItemId });
     throw error;
   }
 };
@@ -191,20 +119,11 @@ export const clearWishlist = async (req: Request, res: Response) => {
       throw createError.unauthorized('User not authenticated');
     }
 
-    console.log(`🧹 Clearing wishlist for user: ${userId}`);
+  log.debug('Clearing wishlist for user', { module: 'wishlist', userId });
 
-    // Eliminar todos los items de la wishlist del usuario
-    const { error: deleteError } = await supabase
-      .from('wishlist')
-      .delete()
-      .eq('user_id', userId);
+  await wishlistRepository.clearUserWishlist(userId);
 
-    if (deleteError) {
-      console.error('❌ Error clearing wishlist:', deleteError);
-      throw createError.internal('Error clearing wishlist');
-    }
-
-    console.log(`✅ Wishlist cleared successfully for user: ${userId}`);
+  log.success('Wishlist cleared', { module: 'wishlist', userId });
 
     const response: ApiResponse = {
       success: true,
@@ -213,7 +132,8 @@ export const clearWishlist = async (req: Request, res: Response) => {
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in clearWishlist:', error);
+    const userId = (req as any).user?.id;
+    log.error('Error in clearWishlist', { error, module: 'wishlist', userId });
     throw error;
   }
 };

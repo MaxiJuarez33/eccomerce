@@ -5,7 +5,7 @@ import { supabase } from '../../config/supabase';
 import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
 import { getPaymentById, getMerchantOrderById } from '../../config/mercadopago';
 import { getOrderEmailService } from '../../services/email';
-import { log } from '../../config/logger';
+import { log } from '../../config';
 import fs from 'fs';
 import path from 'path';
 

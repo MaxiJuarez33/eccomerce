@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { createError } from '../middleware/error.middleware';
-import { AuthenticatedRequest } from '../middleware/auth.middleware';
-import { supabase } from '../config/supabase';
+import { AuthenticatedRequest } from '../middleware';
+import { supabase, log } from '../config';
 import { ApiResponse, OrderStatus } from '../types';
 import { getOrderEmailService, OrderEmailService } from '../services/email';
 
@@ -56,7 +56,7 @@ export const getOrders = async (req: AuthenticatedRequest, res: Response): Promi
       .eq('user_id', req.user.id);
 
     if (countError) {
-      console.warn('⚠️ Could not get total count:', countError);
+      log.warn('Could not get orders total count', { error: countError, module: 'order', userId: req.user.id });
     }
 
     const response: ApiResponse = {
@@ -81,7 +81,7 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
     throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
   }  const { id } = req.params;
   try {
-    console.log(`🔍 Consultando orden ${id} con detección automática de esquema...`);
+    log.debug('Fetching order with adaptive schema attempts', { module: 'order', orderId: id, userId: req.user.id });
     
     // Lista de esquemas de consulta ordenados por probabilidad
     const queryAttempts = [
@@ -183,7 +183,7 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
     // Intentar cada esquema de consulta hasta que uno funcione
     for (const queryAttempt of queryAttempts) {
       try {
-        console.log(`📋 Probando ${queryAttempt.name}...`);
+  log.debug('Attempt order query schema', { module: 'order', attempt: queryAttempt.name, orderId: id });
         
         const { data: orderData, error: queryError } = await supabase
           .from('orders')
@@ -193,23 +193,23 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
           .single();
 
         if (!queryError && orderData) {
-          console.log(`✅ ${queryAttempt.name} funcionó!`);
+          log.debug('Order query schema succeeded', { module: 'order', attempt: queryAttempt.name, orderId: id });
           order = orderData;
           successfulQuery = queryAttempt.name;
           break;
         } else if (queryError) {
-          console.log(`❌ ${queryAttempt.name} falló:`, queryError.message);
+          log.debug('Order query schema failed', { module: 'order', attempt: queryAttempt.name, orderId: id, error: queryError.message });
         } else {
-          console.log(`❌ ${queryAttempt.name} - No se encontró la orden`);
+          log.debug('Order query schema no order found', { module: 'order', attempt: queryAttempt.name, orderId: id });
         }
       } catch (error: any) {
-        console.log(`💥 Error inesperado con ${queryAttempt.name}:`, error.message);
+  log.error('Unexpected error in order query attempt', { module: 'order', attempt: queryAttempt.name, orderId: id, error: (error as any).message });
       }
     }
 
     // Si todos los queries con order_items fallan, hacer query básico
     if (!order) {
-      console.log('🔄 Todos los queries con order_items fallaron, intentando query básico...');
+  log.warn('All order query attempts with order_items failed, trying basic fallback', { module: 'order', orderId: id });
       try {
         const { data: basicOrder, error: basicError } = await supabase
           .from('orders')
@@ -223,7 +223,7 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
           .single();
 
         if (!basicError && basicOrder) {
-          console.log('✅ Query básico funcionó - Orden encontrada SIN order_items');
+          log.debug('Basic order query succeeded without order_items', { module: 'order', orderId: id });
           order = basicOrder;
           successfulQuery = 'Query básico (fallback)';
           
@@ -237,17 +237,17 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
             .eq('order_id', id);
             
           if (!itemsError && orderItems) {
-            console.log(`✅ Order_items obtenidos por separado: ${orderItems.length} items`);
+            log.debug('Fetched order_items separately', { module: 'order', orderId: id, items: orderItems.length });
             order.order_items = orderItems;
           } else {
-            console.log('⚠️ No se pudieron obtener order_items por separado:', itemsError?.message);
+            log.warn('Unable to fetch order_items separately', { module: 'order', orderId: id, error: itemsError?.message });
             order.order_items = [];
           }
         } else {
-          console.log('❌ Query básico también falló:', basicError?.message);
+          log.debug('Basic order query failed', { module: 'order', orderId: id, error: basicError?.message });
         }
       } catch (error: any) {
-        console.log('💥 Error en query básico:', error.message);
+  log.error('Unexpected error in basic order query', { module: 'order', orderId: id, error: (error as any).message });
       }
     }
 
@@ -255,8 +255,7 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
       throw createError.notFound('Order not found');
     }
 
-    console.log(`🎉 Orden consultada exitosamente usando: ${successfulQuery}`);
-    console.log(`📦 Order_items incluidos: ${order.order_items?.length || 0}`);
+  log.success('Order fetched successfully', { module: 'order', orderId: id, schema: successfulQuery, orderItems: order.order_items?.length || 0 });
 
     const response: ApiResponse = {
       success: true,
@@ -325,7 +324,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
     // Generate unique order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
-    console.log(`� Order created: #${orderNumber}, subtotal=${subtotal}, shipping=${finalShippingAmount}, total=${totalAmount}`);
+  log.success('Order created', { module: 'order', orderNumber, subtotal, shippingAmount: finalShippingAmount, totalAmount });
 
     // Create order
     const { data: order, error: orderError } = await supabase
@@ -352,7 +351,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
     let itemsError: any = null;
     let successfulSchema: string | null = null;
     
-    console.log('🔄 Intentando crear order items con detección automática de esquema...');
+  log.debug('Creating order items with adaptive schema detection', { module: 'order', orderNumber });
     
     // Lista de esquemas ordenados por probabilidad de éxito
     const schemaAttempts = [
@@ -412,7 +411,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
     // Intentar cada esquema hasta que uno funcione
     for (const schema of schemaAttempts) {
       try {
-        console.log(`📋 Probando ${schema.name}...`);
+  log.debug('Attempt order items schema', { module: 'order', orderNumber, schema: schema.name });
         
         const orderItems = cartItems.map(schema.fields);
         
@@ -421,23 +420,23 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
           .insert(orderItems);
 
         if (!attemptError) {
-          console.log(`✅ ${schema.name} funcionó!`);
+          log.debug('Order items schema succeeded', { module: 'order', orderNumber, schema: schema.name });
           successfulSchema = schema.name;
           break;
         } else {
-          console.log(`❌ ${schema.name} falló:`, attemptError.message);
+          log.debug('Order items schema failed', { module: 'order', orderNumber, schema: schema.name, error: attemptError.message });
           itemsError = attemptError;
         }
       } catch (error: any) {
-        console.log(`💥 Error inesperado con ${schema.name}:`, error.message);
+  log.error('Unexpected error in order items schema', { module: 'order', orderNumber, schema: schema.name, error: (error as any).message });
         itemsError = error;
       }
     }
 
     if (!successfulSchema) {
-      console.error('❌ Todos los esquemas fallaron. Último error:', itemsError?.message);
+  log.error('All order items schemas failed', { module: 'order', orderNumber, error: itemsError?.message });
       throw createError.internal(`Error creating order items: ${itemsError?.message || 'Unknown schema error'}`);
-    }    console.log(`🎉 Order items creados exitosamente usando: ${successfulSchema}`);
+  }    log.success('Order items created', { module: 'order', orderNumber, schema: successfulSchema });
 
     // Clear cart - first get the user's cart, then delete items
     const { data: userCart, error: cartFindError } = await supabase
@@ -474,7 +473,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
           shippingAddressText = `${shippingAddress.address_line1}, ${shippingAddress.city}, ${shippingAddress.state}`;
         }
       }      if (!userError && userData) {
-        console.log(`📧 Preparing thank you email for order ${orderNumber}`);
+  log.debug('Preparing thank you email', { module: 'order', orderNumber });
         // Prepare order data for email
         const orderEmailData = {
           orderNumber: orderNumber,
@@ -514,20 +513,20 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
         emailService.sendOrderThankYouEmail(userData.email, orderEmailData)
           .then(result => {
             if (result.success) {
-              console.log(`✅ Thank you email sent for order ${orderNumber}`);
+              log.success('Thank you email sent', { module: 'order', orderNumber });
             } else {
-              console.warn(`⚠️ Thank you email failed for order ${orderNumber}: ${result.error}`);
+              log.warn('Thank you email failed', { module: 'order', orderNumber, error: result.error });
             }
           })
           .catch(error => {
-            console.error(`❌ Error sending thank you email for order ${orderNumber}:`, error);
+            log.error('Error sending thank you email', { module: 'order', orderNumber, error });
           });
       } else {
-        console.warn(`⚠️ Could not get user data for thank you email: ${userError?.message}`);
+  log.warn('Could not get user data for thank you email', { module: 'order', orderNumber, error: userError?.message });
       }
     } catch (emailError) {
       // Email errors should not affect order creation
-      console.error(`❌ Non-critical error preparing thank you email:`, emailError);
+  log.warn('Non-critical error preparing thank you email', { module: 'order', orderNumber, error: (emailError as any)?.message });
     }
 
     const response: ApiResponse = {

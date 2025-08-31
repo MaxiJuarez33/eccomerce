@@ -3,7 +3,7 @@
  * Integrates with your existing MercadoPago implementation
  */
 
-import {
+import { 
   IPaymentProvider,
   PaymentConfig,
   PaymentProvider,
@@ -22,11 +22,8 @@ import {
 } from '../interfaces/payment.interface';
 
 // Import your existing MercadoPago functions
-import { 
-  createPaymentPreference, 
-  getPaymentById, 
-  getMerchantOrderById 
-} from '../config/mercadopago';
+import { createPaymentPreference, getPaymentById, getMerchantOrderById } from '../config/mercadopago';
+import { log } from '../config';
 
 export class MercadoPagoProvider implements IPaymentProvider {
   private config: PaymentConfig | null = null;
@@ -97,7 +94,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       };
 
     } catch (error: any) {
-      console.error('MercadoPago createPaymentIntent error:', error);
+  log.error('MercadoPago createPaymentIntent error', { error, module: 'payment', provider: 'mercadopago' });
       return this.createErrorResponse(
         'PAYMENT_CREATION_FAILED',
         error.message || 'Failed to create payment intent',
@@ -141,7 +138,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       };
 
     } catch (error: any) {
-      console.error('MercadoPago verifyPayment error:', error);
+  log.error('MercadoPago verifyPayment error', { error, module: 'payment', provider: 'mercadopago', paymentId });
       return this.createErrorResponse(
         'PAYMENT_VERIFICATION_FAILED',
         error.message || 'Failed to verify payment',
@@ -161,7 +158,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       throw new Error('Refund functionality not yet implemented for MercadoPago');
 
     } catch (error: any) {
-      console.error('MercadoPago refundPayment error:', error);
+  log.error('MercadoPago refundPayment error', { error, module: 'payment', provider: 'mercadopago' });
       return this.createErrorResponse(
         'REFUND_FAILED',
         error.message || 'Failed to refund payment',
@@ -180,7 +177,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       throw new Error('Get refund functionality not yet implemented for MercadoPago');
 
     } catch (error: any) {
-      console.error('MercadoPago getRefund error:', error);
+  log.error('MercadoPago getRefund error', { error, module: 'payment', provider: 'mercadopago', refundId });
       return this.createErrorResponse(
         'GET_REFUND_FAILED',
         error.message || 'Failed to get refund',
@@ -206,7 +203,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       };
 
     } catch (error: any) {
-      console.error('MercadoPago processWebhook error:', error);
+  log.error('MercadoPago processWebhook error', { error, module: 'payment', provider: 'mercadopago' });
       return {
         processed: false,
         error: error.message
@@ -244,7 +241,7 @@ export class MercadoPagoProvider implements IPaymentProvider {
       return true;
 
     } catch (error) {
-      console.error('MercadoPago health check failed:', error);
+  log.error('MercadoPago health check failed', { error, module: 'payment', provider: 'mercadopago' });
       return false;
     }
   }

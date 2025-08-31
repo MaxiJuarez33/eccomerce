@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { log } from '../config/logger';
+import { log } from '../config';
 import { ShippingService } from '../services/shipping.service';
 import { 
   UpdateShippingStatusDTO, 

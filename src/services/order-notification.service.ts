@@ -64,6 +64,42 @@ export class OrderNotificationService {
       return { success: false } as any;
     }
   }
+
+  async sendSalesNotification(order: any, user: any, items: any[], shippingAddressText: string) {
+    const emailService = getOrderEmailService();
+    const salesNotificationData = {
+      orderNumber: order.order_number,
+      orderId: order.id,
+      orderDate: new Date(order.created_at).toLocaleString('es-AR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }),
+      customerName: `${user.first_name} ${user.last_name}`,
+      customerEmail: user.email,
+      customerPhone: user.phone || undefined,
+      items: items.map((item: any) => ({
+        name: item.products?.name || 'Producto',
+        quantity: item.quantity,
+        price: item.products?.price || item.unit_price || item.price_at_time || 0,
+        total: item.quantity * (item.products?.price || item.unit_price || item.price_at_time || 0),
+        sku: item.products?.sku || `SKU-${item.product_id}`
+      })),
+      subtotal: order.subtotal,
+      shippingAmount: order.shipping_amount || 0,
+      total: order.total_amount,
+      shippingAddress: shippingAddressText,
+      paymentMethod: order.payment_method === 'mercadopago' ? 'MercadoPago' : (order.payment_method || 'MercadoPago'),
+      paymentStatus: 'Confirmado',
+      adminPanelUrl: 'https://cezetasolar.com/admin/',
+      companyName: 'Cezeta Solar'
+    };
+    try {
+      const result = await emailService.sendSalesNotificationEmail(salesNotificationData as any);
+      if (result.success) log.email('Sales notification email sent', { orderNumber: order.order_number });
+      else log.warn('Sales notification email failed', { orderNumber: order.order_number, error: result.error });
+      return result;
+    } catch (error) {
+      log.error('Error sending sales notification email', { orderNumber: order.order_number, error });
+      return { success: false } as any;
+    }
+  }
 }
 
 export const orderNotificationService = new OrderNotificationService();

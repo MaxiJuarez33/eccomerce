@@ -4,7 +4,6 @@ import { createError } from '../../middleware/error.middleware';
 import { supabase } from '../../config/supabase';
 import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
 import { getPaymentById, getMerchantOrderById } from '../../config/mercadopago';
-import { getOrderEmailService } from '../../services/email';
 import { orderNotificationService } from '../../services/order-notification.service';
 import { log } from '../../config';
 import fs from 'fs';
@@ -379,11 +378,7 @@ async function sendPaymentConfirmationEmail(orderId: string) {
       companyName: 'Cezeta Solar'
     };
 
-    // TODO: Move sales notification into OrderNotificationService (future enhancement)
-    const emailService = getOrderEmailService();
-    emailService.sendSalesNotificationEmail(salesNotificationData)
-      .then((result: any) => { if (result.success) log.email('Sales notification email sent', { orderNumber: orderData.order_number }); else log.warn('Sales notification email failed', { orderNumber: orderData.order_number, error: result.error }); })
-      .catch((error: any) => { log.error('Error sending sales notification email', { orderNumber: orderData.order_number, error }); });
+  orderNotificationService.sendSalesNotification(orderData, user, orderItems, shippingAddressText);
 
   } catch (emailError) {
   log.error('Non-critical error preparing emails', { orderId, error: emailError });

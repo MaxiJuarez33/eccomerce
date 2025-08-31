@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'unsafe-hashes'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.cezetasolar.com https://localhost:* http://localhost:*; object-src 'none'; base-uri 'self';">
+    <title>Panel de Administración - Productos y Stock - Cezeta</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><defs><radialGradient id="a" cx="50%" cy="0%" r="100%"><stop offset="0%" stop-color="%23ffffff" stop-opacity="0.1"/><stop offset="100%" stop-color="%23ffffff" stop-opacity="0"/></radialGradient></defs><rect width="100" height="20" fill="url(%23a)"/></svg>');
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 2.8rem;
+            margin-bottom: 15px;
+            font-weight: 700;
+            background: linear-gradient(45deg, #fff, #e8f4fd);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            opacity: 0.95;
+            font-size: 1.2rem;
+            font-weight: 300;
+        }
+
+        .stats-dashboard {
+            background: #f8f9fa;
+            padding: 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #2c3e50;
+            display: block;
+            line-height: 1;
+        }
+
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.95rem;
+            margin-top: 8px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .control-section {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 1px solid #dee2e6;
+        }
+
+        .api-config {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 20px;
+            align-items: end;
+            margin-bottom: 20px;
+        }
+
+        .api-config label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .api-config input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.95rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .api-config input:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+        }
+
+        .test-all-btn {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(40,167,69,0.3);
+        }
+
+        .test-all-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(40,167,69,0.4);
+        }
+
+        .test-all-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .auth-section {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #ffc107;
+        }
+
+        .auth-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-top: 5px;
+            font-family: monospace;
+        }
+
+        .login-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .endpoints-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 25px;
+        }
+
+        .endpoint-card {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 20px;
+            padding: 30px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .endpoint-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #007bff, #6610f2);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .endpoint-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+            border-color: #007bff;
+        }
+
+        .endpoint-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .endpoint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .method-badge {
+            padding: 8px 16px;
+            border-radius: 25px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .method-get { background: linear-gradient(135deg, #28a745, #20c997); color: white; }
+        .method-post { background: linear-gradient(135deg, #007bff, #6610f2); color: white; }
+        .method-put { background: linear-gradient(135deg, #ffc107, #fd7e14); color: #212529; }
+        .method-delete { background: linear-gradient(135deg, #dc3545, #e83e8c); color: white; }
+
+        .status-indicator {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #dee2e6;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .status-indicator::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: white;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .status-success {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            box-shadow: 0 0 20px rgba(40,167,69,0.4);
+        }
+
+        .status-success::before {
+            opacity: 1;
+        }
+
+        .status-error {
+            background: linear-gradient(135deg, #dc3545, #e83e8c);
+            box-shadow: 0 0 20px rgba(220,53,69,0.4);
+        }
+
+        .status-error::before {
+            opacity: 1;
+        }
+
+        .status-loading {
+            background: linear-gradient(135deg, #ffc107, #fd7e14);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .endpoint-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .endpoint-description {
+            color: #6c757d;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .endpoint-url {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+            border: 1px solid #e9ecef;
+            color: #495057;
+        }
+
+        .request-body {
+            margin-bottom: 20px;
+        }
+
+        .request-body label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .request-body textarea {
+            width: 100%;
+            height: 120px;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+            transition: border-color 0.3s ease;
+        }
+
+        .request-body textarea:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+        }
+
+        .test-btn {
+            background: linear-gradient(135deg, #007bff, #6610f2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(0,123,255,0.3);
+        }
+
+        .test-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,123,255,0.4);
+        }
+
+        .test-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            margin: 3% auto;
+            padding: 0;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+            animation: modalSlideIn 0.3s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 25px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .close {
+            color: white;
+            font-size: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0.8;
+            transition: opacity 0.3s ease;
+            line-height: 1;
+        }
+
+        .close:hover {
+            opacity: 1;
+        }
+
+        .modal-body {
+            padding: 30px;
+            max-height: calc(90vh - 200px);
+            overflow-y: auto;
+        }
+
+        .response-section {
+            margin-bottom: 25px;
+        }
+
+        .response-section h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-success-badge {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error-badge {
+            background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .response-data {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0,123,255,0.3);
+            border-radius: 50%;
+            border-top-color: #007bff;
+            animation: spin 1s ease-in-out infinite;
+        }        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Styles for dynamic parameters */
+        .params-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 10px;
+            border: 1px solid #dee2e6;
+        }
+
+        .params-section > label {
+            display: block;
+            margin-bottom: 12px;
+            font-weight: 600;
+            color: #495057;
+            font-size: 0.95rem;
+        }
+
+        .param-field {
+            margin-bottom: 12px;
+        }
+
+        .param-field:last-child {
+            margin-bottom: 0;
+        }
+
+        .param-field label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .param-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            transition: border-color 0.3s ease;
+            background: white;
+        }
+
+        .param-input:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+        }
+
+        .param-input:hover {
+            border-color: #ced4da;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">        <div class="header">
+            <h1>🛍️ Panel de Administración - Productos y Stock</h1>
+            <p>Gestión Completa de Productos, Categorías y Operaciones CRUD</p>
+        </div>
+
+        <div class="stats-dashboard">
+            <div class="stat-card">
+                <span class="stat-number" id="totalTests">0</span>
+                <div class="stat-label">Pruebas Totales</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="successfulTests">0</span>
+                <div class="stat-label">Exitosas</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="failedTests">0</span>
+                <div class="stat-label">Fallidas</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="responseTime">0ms</span>
+                <div class="stat-label">Tiempo Promedio</div>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="control-section">
+                <div class="api-config">
+                    <div>
+                        <label for="apiBaseUrl">Base URL de la API:</label>
+                        <input type="text" id="apiBaseUrl" value="" placeholder="URL de la API se detectará automáticamente">
+                    </div>
+                    <button class="test-all-btn" onclick="runAllTests()">🚀 Ejecutar Todas las Pruebas</button>
+                </div>
+
+                <div class="auth-section">
+                    <h3>🔐 Autenticación de Administrador</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end;">
+                        <div>
+                            <label>Email:</label>
+                            <input type="email" id="adminEmail" class="auth-input" value="admin@cezeta.com">
+                        </div>
+                        <div>
+                            <label>Password:</label>
+                            <input type="password" id="adminPassword" class="auth-input" value="admin123">
+                        </div>
+                        <button class="login-btn" onclick="loginAsAdmin()">Iniciar Sesión</button>
+                    </div>
+                    <div id="authStatus" style="margin-top: 10px; font-weight: bold;"></div>
+                </div>
+            </div>
+
+            <div class="endpoints-grid" id="endpointsGrid">
+                <!-- Los endpoints se generarán dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para mostrar respuestas -->
+    <div id="responseModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Respuesta de la API</h2>
+                <span class="close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Contenido del modal se genera dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let authToken = '';
+        let stats = {
+            total: 0,
+            successful: 0,
+            failed: 0,
+            totalTime: 0
+        };        // Configuración de endpoints
+        const endpoints = [
+            // PRODUCTOS - Admin CRUD
+            {
+                title: 'Listar Productos',
+                method: 'GET',
+                url: '/products',
+                description: 'Obtiene la lista completa de productos con paginación.',
+                requiresAuth: false,
+                body: null
+            },
+            {
+                title: 'Obtener Producto por ID',
+                method: 'GET',
+                urlTemplate: '/products/{productId}',
+                description: 'Obtiene un producto específico por su ID.',
+                requiresAuth: false,
+                body: null,
+                params: [
+                    { name: 'productId', label: 'ID del Producto', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            },
+            {
+                title: 'Crear Producto (Admin)',
+                method: 'POST',
+                url: '/products',
+                description: 'Crea un nuevo producto. Requiere autenticación de administrador.',
+                requiresAuth: true,
+                bodyTemplate: {
+                    name: "Producto de Prueba API",
+                    description: "Producto creado desde la interfaz de pruebas",
+                    price: 299.99,
+                    stock_quantity: 15,
+                    sku: "TEST-API-001",
+                    category_id: "{categoryId}"
+                },
+                params: [
+                    { name: 'categoryId', label: 'ID de Categoría', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            },
+            {
+                title: 'Actualizar Producto (Admin)',
+                method: 'PUT',
+                urlTemplate: '/products/{productId}',
+                description: 'Actualiza un producto existente. Requiere autenticación de administrador.',
+                requiresAuth: true,
+                bodyTemplate: {
+                    name: "Producto Actualizado API",
+                    price: 349.99,
+                    stock_quantity: 25
+                },
+                params: [
+                    { name: 'productId', label: 'ID del Producto', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            },
+            {
+                title: 'Eliminar Producto (Admin)',
+                method: 'DELETE',
+                urlTemplate: '/products/{productId}',
+                description: 'Realiza soft delete de un producto. Requiere autenticación de administrador.',
+                requiresAuth: true,
+                body: null,
+                params: [
+                    { name: 'productId', label: 'ID del Producto', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            },
+
+            // CATEGORÍAS - Admin CRUD
+            {
+                title: 'Listar Categorías',
+                method: 'GET',
+                url: '/categories',
+                description: 'Obtiene la lista completa de categorías.',
+                requiresAuth: false,
+                body: null
+            },
+            {
+                title: 'Obtener Categoría por ID',
+                method: 'GET',
+                urlTemplate: '/categories/{categoryId}',
+                description: 'Obtiene una categoría específica por su ID.',
+                requiresAuth: false,
+                body: null,
+                params: [
+                    { name: 'categoryId', label: 'ID de Categoría', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            },
+            {
+                title: 'Crear Categoría (Admin)',
+                method: 'POST',
+                url: '/categories',
+                description: 'Crea una nueva categoría. Requiere autenticación de administrador.',
+                requiresAuth: true,
+                bodyTemplate: {
+                    name: "Categoría de Prueba API",
+                    description: "Categoría creada desde la interfaz de pruebas"
+                }
+            },
+            {
+                title: 'Actualizar Categoría (Admin)',
+                method: 'PUT',
+                urlTemplate: '/categories/{categoryId}',
+                description: 'Actualiza una categoría existente. Requiere autenticación de administrador.',
+                requiresAuth: true,
+                bodyTemplate: {
+                    name: "Categoría Actualizada API",
+                    description: "Descripción actualizada desde la interfaz de pruebas"
+                },
+                params: [
+                    { name: 'categoryId', label: 'ID de Categoría', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            },
+            {
+                title: 'Eliminar Categoría (Admin)',
+                method: 'DELETE',
+                urlTemplate: '/categories/{categoryId}',
+                description: 'Elimina una categoría. Requiere autenticación de administrador.',
+                requiresAuth: true,
+                body: null,                params: [
+                    { name: 'categoryId', label: 'ID de Categoría', defaultValue: '1', placeholder: 'ej: 1' }
+                ]
+            }
+        ];// Función para renderizar los endpoints
+        function renderEndpoints() {
+            const grid = document.getElementById('endpointsGrid');
+            grid.innerHTML = '';
+
+            endpoints.forEach((endpoint, index) => {
+                const card = document.createElement('div');
+                card.className = 'endpoint-card';
+                
+                // Generar URL final para mostrar
+                const displayUrl = endpoint.url || endpoint.urlTemplate || '';
+                
+                // Generar campos de parámetros si existen
+                let paramFields = '';
+                if (endpoint.params && endpoint.params.length > 0) {
+                    paramFields = `
+                        <div class="params-section">
+                            <label>Parámetros:</label>
+                            ${endpoint.params.map(param => `
+                                <div class="param-field">
+                                    <label for="param-${index}-${param.name}">${param.label}:</label>
+                                    <input type="text" 
+                                           id="param-${index}-${param.name}" 
+                                           value="${param.defaultValue}" 
+                                           placeholder="${param.placeholder}"
+                                           class="param-input">
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+
+                // Generar cuerpo de la petición si existe
+                let bodySection = '';
+                if (endpoint.body || endpoint.bodyTemplate) {
+                    const bodyContent = endpoint.body || JSON.stringify(endpoint.bodyTemplate, null, 2);
+                    bodySection = `
+                        <div class="request-body">
+                            <label>Cuerpo de la Petición (JSON):</label>
+                            <textarea id="body-${index}">${bodyContent}</textarea>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="endpoint-header">
+                        <div class="method-badge method-${endpoint.method.toLowerCase()}">${endpoint.method}</div>
+                        <div class="status-indicator" id="status-${index}"></div>
+                    </div>
+                    <div class="endpoint-title">${endpoint.title}</div>
+                    <div class="endpoint-description">${endpoint.description}</div>
+                    <div class="endpoint-url">${endpoint.method} ${displayUrl}</div>
+                    ${paramFields}
+                    ${bodySection}
+                    <button class="test-btn" onclick="testEndpoint(${index})" id="btn-${index}">
+                        ${endpoint.requiresAuth ? '🔒 ' : ''}Probar Endpoint
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Función para autenticarse como administrador
+        async function loginAsAdmin() {
+            const email = document.getElementById('adminEmail').value;
+            const password = document.getElementById('adminPassword').value;
+            const statusEl = document.getElementById('authStatus');
+
+            try {
+                statusEl.innerHTML = '🔄 Autenticando...';
+                statusEl.style.color = '#007bff';
+
+                const response = await fetch(`${document.getElementById('apiBaseUrl').value}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.data.token) {
+                    authToken = data.data.token;
+                    statusEl.innerHTML = `✅ Autenticado como: ${data.data.user.email} (Admin: ${data.data.user.is_admin})`;
+                    statusEl.style.color = '#28a745';
+                } else {
+                    throw new Error(data.error?.message || 'Error de autenticación');
+                }
+            } catch (error) {
+                statusEl.innerHTML = `❌ Error: ${error.message}`;
+                statusEl.style.color = '#dc3545';
+                authToken = '';
+            }
+        }        // Función para probar un endpoint individual
+        async function testEndpoint(index) {
+            const endpoint = endpoints[index];
+            const statusEl = document.getElementById(`status-${index}`);
+            const btnEl = document.getElementById(`btn-${index}`);
+            const baseUrl = document.getElementById('apiBaseUrl').value;
+
+            // Verificar autenticación si es requerida
+            if (endpoint.requiresAuth && !authToken) {
+                showModal(endpoint.title, 'Error', '❌ Este endpoint requiere autenticación. Por favor, inicia sesión primero.', null);
+                return;
+            }
+
+            const startTime = Date.now();
+            
+            try {
+                // UI feedback
+                statusEl.className = 'status-indicator status-loading';
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<span class="loading-spinner"></span> Probando...';
+
+                // Preparar headers
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+
+                if (endpoint.requiresAuth && authToken) {
+                    headers['Authorization'] = `Bearer ${authToken}`;
+                }
+
+                // Construir URL con parámetros
+                let finalUrl = endpoint.url || endpoint.urlTemplate || '';
+                if (endpoint.params && endpoint.params.length > 0) {
+                    endpoint.params.forEach(param => {
+                        const paramValue = document.getElementById(`param-${index}-${param.name}`).value;
+                        finalUrl = finalUrl.replace(`{${param.name}}`, paramValue);
+                    });
+                }
+
+                // Preparar body
+                let body = null;
+                if (endpoint.body || endpoint.bodyTemplate) {
+                    const textareaEl = document.getElementById(`body-${index}`);
+                    if (textareaEl) {
+                        let bodyText = textareaEl.value;
+                        
+                        // Reemplazar placeholders en el body si hay parámetros
+                        if (endpoint.params && endpoint.params.length > 0) {
+                            endpoint.params.forEach(param => {
+                                const paramValue = document.getElementById(`param-${index}-${param.name}`).value;
+                                bodyText = bodyText.replace(new RegExp(`"\\{${param.name}\\}"`, 'g'), paramValue);
+                            });
+                        }
+                        
+                        body = bodyText;
+                    }
+                }
+
+                // Realizar petición
+                const response = await fetch(`${baseUrl}${finalUrl}`, {
+                    method: endpoint.method,
+                    headers: headers,
+                    body: body
+                });
+
+                const responseData = await response.json();
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+
+                // Actualizar estadísticas
+                updateStats(response.ok, responseTime);
+
+                // Mostrar resultado
+                if (response.ok) {
+                    statusEl.className = 'status-indicator status-success';
+                } else {
+                    statusEl.className = 'status-indicator status-error';
+                }
+
+                showModal(
+                    endpoint.title,
+                    response.ok ? 'Éxito' : 'Error',
+                    responseData,
+                    {
+                        status: response.status,
+                        statusText: response.statusText,
+                        responseTime: responseTime,
+                        finalUrl: `${baseUrl}${finalUrl}`
+                    }
+                );
+
+            } catch (error) {
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+                
+                updateStats(false, responseTime);
+                statusEl.className = 'status-indicator status-error';
+                
+                showModal(
+                    endpoint.title,
+                    'Error de Conexión',
+                    error.message,
+                    null
+                );
+            } finally {
+                btnEl.disabled = false;
+                btnEl.innerHTML = `${endpoint.requiresAuth ? '🔒 ' : ''}Probar Endpoint`;
+            }
+        }
+
+        // Función para ejecutar todas las pruebas
+        async function runAllTests() {
+            const btn = document.querySelector('.test-all-btn');
+            btn.disabled = true;
+            btn.innerHTML = '🔄 Ejecutando pruebas...';
+
+            // Reset stats
+            stats = { total: 0, successful: 0, failed: 0, totalTime: 0 };
+            updateStatsDisplay();
+
+            for (let i = 0; i < endpoints.length; i++) {
+                await testEndpoint(i);
+                // Pequeña pausa entre requests
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '🚀 Ejecutar Todas las Pruebas';
+        }
+
+        // Función para actualizar estadísticas
+        function updateStats(success, responseTime) {
+            stats.total++;
+            if (success) {
+                stats.successful++;
+            } else {
+                stats.failed++;
+            }
+            stats.totalTime += responseTime;
+            updateStatsDisplay();
+        }
+
+        // Función para actualizar la visualización de estadísticas
+        function updateStatsDisplay() {
+            document.getElementById('totalTests').textContent = stats.total;
+            document.getElementById('successfulTests').textContent = stats.successful;
+            document.getElementById('failedTests').textContent = stats.failed;
+            
+            const avgTime = stats.total > 0 ? Math.round(stats.totalTime / stats.total) : 0;
+            document.getElementById('responseTime').textContent = `${avgTime}ms`;
+        }        // Función para mostrar modal con respuesta
+        function showModal(title, status, data, metadata) {
+            const modal = document.getElementById('responseModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+
+            modalTitle.textContent = title;
+
+            let content = '';
+            
+            if (metadata) {
+                content += `
+                    <div class="response-section">
+                        <h3>
+                            Estado HTTP 
+                            <span class="status-badge ${metadata.status < 400 ? 'status-success-badge' : 'status-error-badge'}">
+                                ${metadata.status} ${metadata.statusText}
+                            </span>
+                        </h3>
+                        <div style="color: #6c757d; margin-bottom: 15px;">
+                            Tiempo de respuesta: <strong>${metadata.responseTime}ms</strong>
+                        </div>
+                        ${metadata.finalUrl ? `
+                            <div style="color: #6c757d; margin-bottom: 15px;">
+                                URL utilizada: <code style="background: #f8f9fa; padding: 2px 6px; border-radius: 4px;">${metadata.finalUrl}</code>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            } else {
+                content += `
+                    <div class="response-section">
+                        <h3>
+                            ${status}
+                            <span class="status-badge ${status === 'Éxito' ? 'status-success-badge' : 'status-error-badge'}">
+                                ${status}
+                            </span>
+                        </h3>
+                    </div>
+                `;
+            }
+
+            content += `
+                <div class="response-section">
+                    <h3>Respuesta de la API</h3>
+                    <div class="response-data">${typeof data === 'object' ? JSON.stringify(data, null, 2) : data}</div>
+                </div>
+            `;
+
+            modalBody.innerHTML = content;
+            modal.style.display = 'block';
+        }
+
+        // Función para cerrar modal
+        function closeModal() {
+            document.getElementById('responseModal').style.display = 'none';
+        }
+
+        // Event listener para cerrar modal al hacer click fuera
+        window.onclick = function(event) {
+            const modal = document.getElementById('responseModal');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        }        // Inicializar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            // Detectar automáticamente la URL de la API
+            const apiBaseUrlInput = document.getElementById('apiBaseUrl');
+            const isLocalhost = window.location.hostname === 'localhost';
+            const defaultApiUrl = isLocalhost 
+                ? 'http://localhost:3000/api'  // Desarrollo local
+                : 'https://api.cezetasolar.com/api'; // Producción
+            
+            apiBaseUrlInput.value = defaultApiUrl;
+            
+            renderEndpoints();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{  "watch": ["src"],
+  "ext": "ts,json",
+  "ignore": ["logs/*", "logs-webhook/*", "*.test.ts"],
+  "exec": "ts-node src/server.ts"
+}

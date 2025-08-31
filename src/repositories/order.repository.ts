@@ -333,6 +333,37 @@ export class OrderRepository {
 
     return { order, orderNumber, subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost };
   }
+
+  async cancelOrder(userId: string, orderId: string) {
+    // Fetch order to validate ownership and status
+    const { data: existing, error: fetchError } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .eq('user_id', userId)
+      .single();
+    if (fetchError) {
+      throw new Error(`Error fetching order: ${fetchError.message}`);
+    }
+    if (!existing) {
+      return { order: null, reason: 'NOT_FOUND' as const };
+    }
+    if ([OrderStatus.CANCELLED, OrderStatus.SHIPPED, OrderStatus.DELIVERED].includes(existing.status)) {
+      return { order: null, reason: 'IMMUTABLE_STATUS' as const };
+    }
+    const { data: updated, error: updateError } = await supabase
+      .from('orders')
+      .update({ status: OrderStatus.CANCELLED })
+      .eq('id', orderId)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (updateError) {
+      throw new Error(`Error cancelling order: ${updateError.message}`);
+    }
+    log.success('Order cancelled', { module: 'order', orderId });
+  return { order: updated, reason: null };
+  }
 }
 
 export const orderRepository = new OrderRepository();

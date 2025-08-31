@@ -186,29 +186,14 @@ export const cancelOrder = async (req: AuthenticatedRequest, res: Response): Pro
   const { id } = req.params;
 
   try {
-    const { data: order, error } = await supabase
-      .from('orders')
-      .update({ status: OrderStatus.CANCELLED })
-      .eq('id', id)
-      .eq('user_id', req.user.id)
-      .select()
-      .single();
-
-    if (error) {
-      throw createError.internal(`Error cancelling order: ${error.message}`);
+    const result = await orderRepository.cancelOrder(String(req.user.id), id);
+    if (result.reason === 'NOT_FOUND') {
+      throw createError.notFound('Order not found');
     }
-
-    if (!order) {
-      throw createError.notFound('Order not found or cannot be cancelled');
+    if (result.reason === 'IMMUTABLE_STATUS') {
+      throw createError.badRequest('Order cannot be cancelled in its current status');
     }
-
-    const response: ApiResponse = {
-      success: true,
-      data: order,
-      message: 'Order cancelled successfully'
-    };
-
-    res.status(200).json(response);
+    res.status(200).json({ success: true, data: result.order, message: 'Order cancelled successfully' });
   } catch (error) {
     throw error;
   }

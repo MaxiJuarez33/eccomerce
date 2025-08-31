@@ -21,7 +21,7 @@ if (!parsed.success) {
   // Fail fast with aggregated errors
   // eslint-disable-next-line no-console
   console.error('❌ Invalid environment configuration');
-  parsed.error.issues.forEach(issue => console.error(` - ${issue.path.join('.')}: ${issue.message}`));
+  parsed.error.issues.forEach((issue: any) => console.error(` - ${issue.path.join('.')}: ${issue.message}`));
   process.exit(1);
 }
 
@@ -35,7 +35,7 @@ export const config = {
     expiresIn: env.JWT_EXPIRE
   },
   security: {
-    allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean),
+  allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map((o: string) => o.trim()).filter(Boolean),
     relaxedCsp: env.RELAXED_CSP === 'true'
   },
   features: {

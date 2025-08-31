@@ -13,7 +13,7 @@ const schema = z.object({
 const result = schema.safeParse(process.env);
 if (!result.success) {
   console.error('❌ Missing or invalid required environment variables:');
-  for (const issue of result.error.issues) {
+  for (const issue of result.error.issues as any[]) {
     console.error(` - ${issue.path.join('.')}: ${issue.message}`);
   }
   process.exit(1);

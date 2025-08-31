@@ -63,37 +63,46 @@ app.use(compression({
   threshold: 1024 // Solo comprimir respuestas > 1KB
 }));
 
-// 2. Rate Limiting agresivo para evitar 429
+// 2. Rate Limiting especializado
+const commonRateOptions = { standardHeaders: true, legacyHeaders: false } as const;
 const apiLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minuto
-  max: 100, // máximo 100 requests por minuto por IP
-  message: {
-    error: 'Demasiadas solicitudes. Intenta nuevamente en 1 minuto.',
-    retryAfter: 60
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  // Rate limiting más estricto para endpoints costosos
-  skip: (req) => {
-    // Endpoints que no necesitan limiting estricto
-    return req.path.includes('/health') || req.path.includes('/status');
-  }
+  windowMs: 60_000,
+  max: 100,
+  message: { error: 'Too many requests. Try again in 60s', retryAfter: 60 },
+  skip: req => req.path.includes('/health') || req.path.includes('/status'),
+  ...commonRateOptions
+});
+const productsLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 40,
+  message: { error: 'Too many product requests. Slow down.', retryAfter: 60 },
+  ...commonRateOptions
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 20,
+  message: { error: 'Too many auth attempts. Try later.', retryAfter: 900 },
+  ...commonRateOptions
+});
+const authStrictLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 5,
+  message: { error: 'Too many rapid auth attempts. Wait 1 minute.', retryAfter: 60 },
+  ...commonRateOptions
+});
+const webhookLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  message: { error: 'Webhook rate exceeded', retryAfter: 60 },
+  ...commonRateOptions
 });
 
-// Rate limiting específico para endpoints de búsqueda/listado
-const searchLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minuto  
-  max: 30, // máximo 30 búsquedas por minuto
-  message: {
-    error: 'Demasiadas búsquedas. Intenta nuevamente en 1 minuto.',
-    retryAfter: 60
-  }
-});
-
-// 3. Aplicar rate limiting
 app.use('/api/', apiLimiter);
-app.use('/api/products/search', searchLimiter);
-app.use('/api/products', searchLimiter); // GET productos también limitado
+app.use('/api/products', productsLimiter);
+app.use('/api/auth/login', authStrictLimiter);
+app.use('/api/auth/register', authStrictLimiter);
+app.use('/api/auth', authLimiter);
+app.use('/api/payments/webhook', webhookLimiter);
 
 // Deshabilitar ETag para evitar problemas de cache 304
 app.set('etag', false);

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/supabase'; // TODO: migrate to repository pattern
+import { supabase } from '../config/supabase'; // legacy direct for some ops
+import { productRepository } from '../repositories/product.repository';
 import { createError } from '../middleware/error.middleware';
 import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/product.dto';
 import { ApiResponse } from '../types';
@@ -17,8 +18,6 @@ const removeNullValues = (obj: any): any => {
 };
 
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Getting products with Supabase API');
-  console.log('Query:', req.query);
   const { category, search, page = 1, limit = 20 }: GetProductsQueryDto = req.query as any;
   // Clamp & sanitize inputs
   const safeLimit = Math.min(Math.max(parseInt(limit as any) || 20, 1), 100);
@@ -41,57 +40,18 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
     );    // Intentar obtener del cache primero
     const cachedProducts = CacheService.get(cacheKey);
     if (cachedProducts) {
-      console.log('📦 Returning cached products');
       res.locals.cacheHit = true;
       res.json(cachedProducts);
       return;
     }
-
-    // Si no está en cache, hacer query a Supabase
-    console.log('🔍 Fetching products from Supabase');    // Select fields including image_folder for dynamic URL construction
-    let query = supabase
-      .from('products')
-      .select(`
-        id,
-        name,
-        description,
-        slug,
-        price,
-        stock_quantity,
-        sku,
-        power,
-        is_active,
-        category_id,
-        image_folder,
-        categories(name)
-      `);// Filter by category if provided
-    if (category) {
-      if (Array.isArray(category)) {
-        query = query.in('category_id', category);
-      } else {
-        query = query.eq('category_id', category);
-      }
-    }
-
-    // Filter only active products
-    query = query.eq('is_active', true);
-
-    // Search functionality
-    if (safeSearch) {
-      // Supabase OR syntax with escaped pattern
-      const pattern = `%${safeSearch}%`;
-      query = query.or(`name.ilike.${pattern},description.ilike.${pattern}`);
-    }
-    // Pagination
     const pageNum = safePage;
     const limitNum = safeLimit;
-    const offset = (pageNum - 1) * limitNum;
-
-    query = query
-      .range(offset, offset + limitNum - 1)
-      .order('id', { ascending: true });
-
-    const { data: products, error, count } = await query;
+    const { data: products, error, count } = await productRepository.findMany({
+      category: category as any,
+      search: safeSearch,
+      page: pageNum,
+      limit: limitNum
+    });
 
     if (error) {
       console.error('❌ Supabase query error:', error);
@@ -128,23 +88,14 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
       // Remove null values from the response
       return removeNullValues(productData);
     }) || [];// Get total count for pagination
-    const { count: totalCount, error: countError } = await supabase
-      .from('products')
-      .select('*', { count: 'exact', head: true })
-      .eq('is_active', true);
-
-    if (countError) {
-      console.warn('⚠️ Could not get total count:', countError);
-    }
-
     const response: ApiResponse<any> = {
       success: true,
       data: processedProducts,
       meta: {
-        total: totalCount || 0,
+  total: count || 0,
         page: pageNum,
         limit: limitNum,
-        pages: Math.ceil((totalCount || 0) / limitNum)
+  pages: Math.ceil((count || 0) / limitNum)
       }
     };    // Almacenar en cache antes de enviar la respuesta
     CacheService.set(cacheKey, response, CACHE_TIMES.PRODUCTS);
@@ -158,17 +109,9 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
 };
 
 export const getProductById = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Getting product by ID with Supabase API');
   const { id } = req.params;
   try {
-    const { data: product, error } = await supabase
-      .from('products')
-      .select(`
-        *,
-        categories(name)
-      `)
-      .eq('id', id)
-      .single();
+  const { data: product, error } = await productRepository.findById(id);
 
     if (error || !product) {
       throw createError.notFound('Product not found');

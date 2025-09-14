@@ -3,8 +3,9 @@
  * Built on top of the generic repository pattern
  */
 
-import { GenericRepository } from './generic.repository';
 import { IDatabase, QueryFilter } from '../interfaces/database.interface';
+
+import { GenericRepository } from './generic.repository';
 
 // Type definitions for main entities
 export interface User {

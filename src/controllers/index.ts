@@ -20,4 +20,3 @@ export * from './address.controller';
 export * from './payment/mercadopago.controller';
 export * from './payment/status.controller';
 export * from './payment/webhook.controller';
-export * from './payment/webhook.controller';

@@ -18,18 +18,22 @@ export class DatabaseFactory {
     }
 
     switch (config.provider) {
-      case 'supabase':
+      case 'supabase': {
         const { SupabaseDatabase } = await import('./supabase.database');
         this.instance = new SupabaseDatabase(config);
         break;
-      case 'postgresql':
+      }
+      case 'postgresql': {
         const { PostgreSQLDatabase } = await import('./postgresql.database');
         this.instance = new PostgreSQLDatabase(config);
         break;
-      case 'prisma':
+      }
+      case 'prisma': {
         throw new Error('Prisma provider not implemented yet');
-      default:
+      }
+      default: {
         throw new Error(`Unsupported database provider: ${config.provider}`);
+      }
     }
 
     if (this.instance) {
@@ -49,16 +53,19 @@ export class DatabaseFactory {
     }
 
     switch (config.provider) {
-      case 'supabase':
+      case 'supabase': {
         const { SupabaseDatabase } = await import('./supabase.database');
         this.authInstance = new SupabaseDatabase(config);
         break;
-      case 'postgresql':
+      }
+      case 'postgresql': {
         const { PostgreSQLDatabase } = await import('./postgresql.database');
         this.authInstance = new PostgreSQLDatabase(config) as any;
         break;
-      default:
+      }
+      default: {
         throw new Error(`Unsupported auth provider: ${config.provider}`);
+      }
     }
 
     if (this.authInstance) {
@@ -78,12 +85,14 @@ export class DatabaseFactory {
     }
 
     switch (config.provider) {
-      case 'supabase':
+      case 'supabase': {
         const { SupabaseDatabase } = await import('./supabase.database');
         this.storageInstance = new SupabaseDatabase(config);
         break;
-      default:
+      }
+      default: {
         throw new Error(`Storage only supported with Supabase provider currently`);
+      }
     }
 
     if (this.storageInstance) {

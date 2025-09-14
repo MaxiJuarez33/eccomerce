@@ -3,7 +3,7 @@
  * Provides common database operations with type safety
  */
 
-import { IDatabase, DatabaseResponse, QueryFilter } from '../interfaces/database.interface';
+import { IDatabase, QueryFilter } from '../interfaces/database.interface';
 
 export interface IRepository<T> {
   // Basic CRUD operations

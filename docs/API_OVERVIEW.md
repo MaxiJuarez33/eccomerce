@@ -9,7 +9,8 @@ Once the server is running:
 - Swagger UI: `/docs`
 - Raw Spec: `/docs/openapi.json`
 - Health: `/health`
-- System Status Snapshot: `/status`
+- System Status Snapshot (JSON): `/status`
+- Prometheus Metrics (text): `/metrics`
 
 ## Auth & Security
 
@@ -21,15 +22,17 @@ Once the server is running:
 
 ## Core Resources
 
-| Tag        | Purpose                          |
-| ---------- | -------------------------------- |
-| Auth       | Register, login, profile         |
-| Products   | Public catalog (with admin CRUD) |
-| Categories | Category hierarchy management    |
-| Cart       | User cart operations             |
-| Wishlist   | Wishlist per user                |
-| Orders     | Order lifecycle (create, cancel) |
-| Addresses  | User address book                |
+| Tag        | Purpose                                |
+| ---------- | -------------------------------------- |
+| Auth       | Register, login, profile               |
+| Products   | Public catalog (with admin CRUD)       |
+| Categories | Category hierarchy management          |
+| Cart       | User cart operations                   |
+| Wishlist   | Wishlist per user                      |
+| Orders     | Order lifecycle (create, cancel)       |
+| Addresses  | User address book                      |
+| Payments   | Payment intents, status, refunds       |
+| Admin      | Administrative order & status controls |
 
 (Shipping, Payments (MercadoPago) and Admin extensions will be added to the spec incrementally.)
 
@@ -58,12 +61,20 @@ Generic error envelope (simplified):
 2. Run / reload server; swagger-jsdoc rebuilds the spec at runtime.
 3. Keep examples minimal; move large examples to `docs/examples/` with links via `externalDocs` (future enhancement).
 
+## Environment Flags & DX Helpers
+
+| Variable       | Effect                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| `SKIP_DB_INIT` | If `true`, server starts without database (docs & metrics only; use for local exploration) |
+| `SKIP_LINT`    | If `true`, build skips ESLint enforcement (use sparingly for rapid iteration)              |
+
 ## Next Planned Enhancements
 
-- Add schemas for Product, Order, CartItem, Address.
-- Document 2XX/4XX/5XX responses with proper refs.
+- Expand schemas with detailed field constraints & examples.
+- Reference `ApiError` across error responses.
 - Introduce `x-rateLimit-*` headers documentation.
 - Provide Postman collection export script.
+- Add CI validation (lint, type-check, test, OpenAPI diff guard).
 
 ## Contribution Guidelines (Docs)
 

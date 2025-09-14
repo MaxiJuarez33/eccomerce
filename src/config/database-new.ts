@@ -3,9 +3,12 @@
  * Unified database access layer with dependency injection
  */
 
-import { DatabaseFactory } from '../database/database.factory';
-import { IDatabase, IAuthDatabase, IStorageDatabase, DatabaseConfig } from '../interfaces/database.interface';
 import * as dotenv from 'dotenv';
+
+import { DatabaseFactory } from '../database/database.factory';
+import { IDatabase, IAuthDatabase, IStorageDatabase } from '../interfaces/database.interface';
+
+import { log } from './logger';
 
 dotenv.config();
 
@@ -21,7 +24,7 @@ export async function initializeDatabases(): Promise<void> {
   try {
     const config = DatabaseFactory.getDatabaseConfig();
     
-    console.log(`🔌 Initializing database with provider: ${config.provider}`);
+      log.info('Initializing database', { module: 'database', provider: config.provider });
     
     // Initialize main database
     database = await DatabaseFactory.createDatabase(config);
@@ -34,9 +37,9 @@ export async function initializeDatabases(): Promise<void> {
       storageDatabase = await DatabaseFactory.createStorageDatabase(config);
     }
     
-    console.log('✅ All databases initialized successfully');
+      log.success('All databases initialized successfully', { module: 'database' });
   } catch (error) {
-    console.error('❌ Database initialization failed:', error);
+    log.error('Database initialization failed', { module: 'database', error: (error as Error).message });
     throw error;
   }
 }
@@ -80,9 +83,9 @@ export async function closeDatabases(): Promise<void> {
     database = null;
     authDatabase = null;
     storageDatabase = null;
-    console.log('🔌 All database connections closed');
+     log.info('All database connections closed', { module: 'database' });
   } catch (error) {
-    console.error('❌ Error closing database connections:', error);
+  log.error('Error closing database connections', { module: 'database', error: (error as Error).message });
     throw error;
   }
 }
@@ -99,7 +102,7 @@ export async function testDatabaseConnection(): Promise<boolean> {
     const db = getDatabase();
     return await db.isHealthy();
   } catch (error) {
-    console.error('❌ Database health check failed:', error);
+    log.error('Database health check failed', { module: 'database', error: (error as Error).message });
     return false;
   }
 }
@@ -121,14 +124,14 @@ export const supabase = {
         const result = await db.insert(table, data);
         return { data: result.data, error: result.error };
       },
-      update: async (data: any) => {
+      update: async () => {
         // Note: This requires filters to be set via chaining
-        console.warn('Legacy update syntax detected. Please use the new database interface.');
+        log.warn('Legacy update syntax detected. Use new database interface', { module: 'database' });
         return { data: null, error: { message: 'Use new database interface for updates' } };
       },
       delete: async () => {
         // Note: This requires filters to be set via chaining
-        console.warn('Legacy delete syntax detected. Please use the new database interface.');
+          log.warn('Legacy delete syntax detected. Use new database interface', { module: 'database' });
         return { data: null, error: { message: 'Use new database interface for deletes' } };
       }
     };
@@ -146,7 +149,7 @@ export const supabase = {
       const authDb = getAuthDatabase();
       return await authDb.signOut('');
     },
-    getUser: async (token?: string) => {
+  getUser: async () => {
       const authDb = getAuthDatabase();
       return await authDb.getUser('current');
     }

@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+
+import { log } from '../config';
 import { CacheService } from '../services';
 
 // Middleware para agregar headers de cache info
@@ -22,11 +24,11 @@ export const performanceLogger = (req: Request, res: Response, next: NextFunctio
   
   res.on('finish', () => {
     const duration = Date.now() - startTime;
-    console.log(`⚡ ${req.method} ${req.originalUrl} - ${res.statusCode} - ${duration}ms`);
+  log.info(`request ${req.method} ${req.originalUrl} status=${res.statusCode} duration=${duration}ms`);
     
     // Log requests lentas (>1000ms)
     if (duration > 1000) {
-      console.warn(`🐌 SLOW REQUEST: ${req.method} ${req.originalUrl} took ${duration}ms`);
+      log.warn(`slow request ${req.method} ${req.originalUrl} duration=${duration}ms`);
     }
   });
   

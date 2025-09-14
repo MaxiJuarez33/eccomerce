@@ -3,7 +3,9 @@
  * Direct PostgreSQL implementation using pg library
  */
 
-import { Pool, Client, PoolConfig } from 'pg';
+import { Pool, PoolConfig } from 'pg';
+
+import { log } from '../config';
 // import bcrypt from 'bcrypt'; // Optional for basic auth
 import { 
   IDatabase, 
@@ -44,16 +46,16 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
       const client = await this.pool.connect();
       await client.query('SELECT 1');
       client.release();
-      console.log('✅ PostgreSQL database connected successfully');
+  log.info('PostgreSQL database connected successfully');
     } catch (error) {
-      console.error('❌ PostgreSQL connection error:', error);
+      log.error('PostgreSQL connection error', { error });
       throw error;
     }
   }
 
   async disconnect(): Promise<void> {
     await this.pool.end();
-    console.log('🔌 PostgreSQL connection pool closed');
+    log.info('PostgreSQL connection pool closed');
   }
 
   async isHealthy(): Promise<boolean> {
@@ -210,7 +212,8 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
       }
 
       // Remove password from response
-      const { password: _, ...userWithoutPassword } = user;
+  const { password: _pw, ...userWithoutPassword } = user;
+  void _pw; // explicitly mark unused
 
       return {
         data: { user: userWithoutPassword },
@@ -224,9 +227,10 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
     }
   }
 
-  async signOut(token: string): Promise<DatabaseResponse<any>> {
+  async signOut(_token: string): Promise<DatabaseResponse<any>> {
     // For stateless JWT, we don't need to do anything
     // In a real implementation, you might want to blacklist the token
+    void _token; // intentionally unused
     return {
       data: { success: true },
       error: null
@@ -259,7 +263,7 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
         WHERE id = $1
         RETURNING id, email, metadata, created_at, updated_at
       `;
-      const params = [userId, ...Object.values(data)];
+  const params = [userId, ...Object.values(data)];
       const result = await this.pool.query(query, params);
 
       return {
@@ -291,17 +295,19 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
     }
   }
 
-  async refreshToken(refreshToken: string): Promise<DatabaseResponse<any>> {
+  async refreshToken(_refreshToken: string): Promise<DatabaseResponse<any>> {
     // This would typically involve validating the refresh token
     // and generating new access tokens
+    void _refreshToken; // intentionally unused
     return {
       data: { message: 'Refresh token not implemented for PostgreSQL' },
       error: { message: 'Not implemented' }
     };
   }
 
-  async verifyToken(token: string): Promise<DatabaseResponse<any>> {
+  async verifyToken(_token: string): Promise<DatabaseResponse<any>> {
     // This would typically involve validating the JWT token
+    void _token; // intentionally unused
     return {
       data: { message: 'Token verification not implemented for PostgreSQL' },
       error: { message: 'Not implemented' }
@@ -311,7 +317,7 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
   // Query builders
   private buildSelectQuery(table: string, options?: QueryOptions): { query: string; params: any[] } {
     let query = `SELECT ${options?.select || '*'} FROM ${table}`;
-    let params: any[] = [];
+  const params: any[] = [];
     let paramIndex = 1;
 
     // WHERE clause
@@ -363,8 +369,8 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
   private buildUpdateQuery(table: string, data: any, filters: QueryFilter[], options?: MutationOptions): { query: string; params: any[] } {
     const setClause = Object.keys(data).map((key, index) => `${key} = $${index + 1}`).join(', ');
     let query = `UPDATE ${table} SET ${setClause}`;
-    let params = Object.values(data);
-    let paramIndex = params.length + 1;
+  const params = Object.values(data);
+  let paramIndex = params.length + 1;
 
     // WHERE clause
     if (filters.length > 0) {
@@ -386,7 +392,7 @@ export class PostgreSQLDatabase implements IDatabase, IAuthDatabase {
 
   private buildDeleteQuery(table: string, filters: QueryFilter[]): { query: string; params: any[] } {
     let query = `DELETE FROM ${table}`;
-    let params: any[] = [];
+  const params: any[] = [];
     let paramIndex = 1;
 
     // WHERE clause

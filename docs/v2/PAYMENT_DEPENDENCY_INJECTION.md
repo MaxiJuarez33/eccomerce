@@ -47,7 +47,7 @@ const verification = await paymentService.verifyPayment(paymentId);
 const refund = await paymentService.refundPayment({
   payment_id: paymentId,
   amount: 100.0,
-  reason: "requested_by_customer",
+  reason: "requested_by_customer"
 });
 ```
 
@@ -150,7 +150,7 @@ const payment = await paymentService.createPaymentFromOrder({
   id: 123,
   items: [{ product_id: "prod_1", quantity: 1, unit_price: 100 }],
   total_amount: 100,
-  user_email: "customer@example.com",
+  user_email: "customer@example.com"
 });
 ```
 
@@ -171,7 +171,7 @@ Process a refund.
 const refund = await paymentService.refundPayment({
   payment_id: "payment_123",
   amount: 50.0, // partial refund
-  reason: "requested_by_customer",
+  reason: "requested_by_customer"
 });
 ```
 
@@ -192,7 +192,7 @@ Create a payment provider instance.
 ```typescript
 const provider = await PaymentFactory.createProvider({
   provider: "mercadopago",
-  mercadopagoAccessToken: "your-token",
+  mercadopagoAccessToken: "your-token"
 });
 ```
 
@@ -275,7 +275,7 @@ jest.mock("./services/payment.service");
 const mockPaymentService = paymentService as jest.Mocked<typeof paymentService>;
 mockPaymentService.createPaymentFromOrder.mockResolvedValue({
   success: true,
-  data: { id: "mock_payment", init_point: "https://mock.com" },
+  data: { id: "mock_payment", init_point: "https://mock.com" }
 });
 ```
 
@@ -398,6 +398,32 @@ Check out complete examples in:
 - `src/controllers/payment/payment-abstraction.controller.ts`
 
 ## 🤝 Contributing
+
+## 🆕 Domain Types Additions (Workstream 4)
+
+Recent hardening introduced a thin domain layer to decouple provider interfaces from controller + DB concerns:
+
+- `PaymentDBRecord`: Shape of the `payments` table rows (lenient on numeric/string for Supabase numeric fields).
+- `ProviderVerificationResult`: Normalized verification output extending provider `PaymentVerification` while allowing flexible status/currency/payment_method fallbacks.
+- `RefundRequestBody`: Controller-facing input (accepts `number | string` amount, maps reason to canonical union).
+- `RefundReason`: Central enum of supported refund reasons.
+- `UnifiedWebhookEvent`: Wrapper used by webhook controller to capture normalization (provider, normalized id/type, raw body, headers, signature, timestamp).
+
+Webhook controller now builds a `UnifiedWebhookEvent` for MercadoPago, enabling future multi-provider unions without rewriting handler logic.
+
+Controller Refactors:
+
+- `payment-abstraction.controller.ts`: Strong typing for init, verification (uses `ProviderVerificationResult`), refunds reason validation.
+- `mercadopago.controller.ts`: Replaced `any` with local typed `QueriedOrder`/`QueriedOrderItem`, enforced numeric coercion safety, typed mapped payment list.
+- `webhook.controller.ts`: Normalization + event typing (removes broad `any`).
+
+Next Extension Ideas:
+
+- Discriminated union over providers for `UnifiedWebhookEvent.normalized`.
+- Central enum for internal payment lifecycle distinct from provider raw statuses.
+- Mapper utilities (`mapVerificationToDB`, `mapWebhookToStatusTransition`).
+
+These changes reduce untyped surfaces, simplify future provider integrations, and isolate provider-specific drift.
 
 To add a new payment provider:
 

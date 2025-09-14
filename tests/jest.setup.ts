@@ -1,6 +1,7 @@
+/* eslint-disable no-console */
 import 'reflect-metadata';
 import * as dotenv from 'dotenv';
-import { mockJWT, mockBcrypt, mockMercadoPago } from './mocks/external.mock';
+import { mockJWT, mockBcrypt } from './mocks/external.mock';
 import mockSupabase from './mocks/supabase.mock';
 
 // Cargar variables de entorno para tests
@@ -87,8 +88,13 @@ afterAll(() => {
 
 // Setup de variables de entorno por defecto
 process.env.NODE_ENV = 'test';
-process.env.JWT_SECRET = 'test-secret-key-for-testing-only';
+process.env.JWT_SECRET = 'test-secret-key-for-testing-only-32-chars-min';
+process.env.ALLOWED_ORIGINS = 'http://localhost:3000';
+process.env.SECURITY_TXT_CONTACT = 'mailto:security@example.com';
 process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test_db';
 process.env.SUPABASE_URL = 'https://test.supabase.co';
-process.env.SUPABASE_API_KEY = 'test-key';
+process.env.SUPABASE_API_KEY = 'test-key-1234567890';
 process.env.MERCADOPAGO_ACCESS_TOKEN = 'test-mp-token';
+process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-key-1234567890';
+process.env.REFRESH_TOKEN_EXPIRE_DAYS = '7';
+process.env.ENABLE_HSTS = 'false';

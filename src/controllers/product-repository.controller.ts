@@ -4,28 +4,26 @@
  */
 
 import { Request, Response } from 'express';
-import { createError } from '../middleware/error.middleware';
+
+import { log } from '../config/logger';
 import { GetProductsQueryDto, CreateProductDto, UpdateProductDto } from '../dto/product.dto';
-import { ApiResponse } from '../types';
+import { QueryFilter } from '../interfaces/database.interface';
+import { createError } from '../middleware/error.middleware';
+import { Product } from '../repositories/entities.repository';
 import { CacheService, CACHE_TIMES } from '../services';
 import { getProductRepository, getCategoryRepository } from '../services/repository.service';
-import { Product } from '../repositories/entities.repository';
-import { QueryFilter } from '../interfaces/database.interface';
+import { buildPaginatedResponse, buildSingleResponse } from '../types/domain';
 
 // Helper function to remove null values from an object
-const removeNullValues = (obj: any): any => {
-  const cleaned: any = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (value !== null && value !== undefined) {
-      cleaned[key] = value;
-    }
-  }
-  return cleaned;
+const removeNullValues = <T extends Record<string, any>>(obj: T): T => {
+  const cleaned: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) if (value !== null && value !== undefined) cleaned[key] = value;
+  return cleaned as T;
 };
 
+
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Getting products with Repository Pattern');
-  console.log('Query:', req.query);
+  log.info('Getting products with Repository Pattern', { module: 'product', query: req.query });
   const { category, search, page = 1, limit = 20 }: GetProductsQueryDto = req.query as any;
   
   try {
@@ -41,14 +39,14 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
     // Try to get from cache first
     const cachedProducts = CacheService.get(cacheKey);
     if (cachedProducts) {
-      console.log('📦 Returning cached products');
+  log.debug('Returning cached products (cache hit)', { module: 'product' });
       res.locals.cacheHit = true;
       res.json(cachedProducts);
       return;
     }
 
     // If not in cache, query database using repository
-    console.log('🔍 Fetching products from database via repository');
+  log.debug('Fetching products from database via repository', { module: 'product' });
     
     const productRepo = getProductRepository();
     
@@ -82,33 +80,31 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
       image_url: product.image_url || null
     }));
 
-    const response: ApiResponse<any> = {
-      success: true,
-      data: productsWithUrls,
-      message: 'Products retrieved successfully',
-      meta: {
+    const response = {
+      ...buildPaginatedResponse({
+        data: productsWithUrls,
+        total: result.total,
         page: result.page,
         limit: result.limit,
-        total: result.total,
-        pages: result.totalPages
-      }
+        message: 'Products retrieved successfully'
+      })
     };
 
     // Cache the response
     CacheService.set(cacheKey, response, CACHE_TIMES.PRODUCTS);
     res.locals.cacheHit = false;
 
-    res.json(response);
-    
+  res.json(response);
+
   } catch (error) {
-    console.error('❌ Error getting products:', error);
+  log.error('Error getting products', error as any);
     throw createError.internal('Failed to retrieve products');
   }
 };
 
 export const getProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('🛍️ Getting single product by ID');
   const { id } = req.params;
+  log.info('Getting single product by ID', { module: 'product', id });
 
   try {
     // Try cache first
@@ -116,7 +112,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
     const cachedProduct = CacheService.get(cacheKey);
     
     if (cachedProduct) {
-      console.log('📦 Returning cached product');
+  log.debug('Returning cached product (cache hit)', { module: 'product', id });
       res.locals.cacheHit = true;
       res.json(cachedProduct);
       return;
@@ -136,11 +132,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
       throw createError.notFound('Product not available');
     }
 
-    const response: ApiResponse<Product> = {
-      success: true,
-      data: removeNullValues(product),
-      message: 'Product retrieved successfully'
-    };
+    const response = buildSingleResponse(removeNullValues(product), 'Product retrieved successfully');
 
     // Cache the response
     CacheService.set(cacheKey, response, CACHE_TIMES.PRODUCTS);
@@ -149,7 +141,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
     res.json(response);
 
   } catch (error) {
-    console.error('❌ Error getting product:', error);
+  log.error('Error getting product', error as any);
     if (error instanceof Error && error.message.includes('not found')) {
       throw error;
     }
@@ -158,7 +150,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
 };
 
 export const createProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('➕ Creating new product');
+  log.info('Creating new product', { module: 'product' });
   const productData: CreateProductDto = req.body;
 
   try {
@@ -188,16 +180,12 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     // Clear related cache
     CacheService.clearPattern('products');
 
-    const response: ApiResponse<Product> = {
-      success: true,
-      data: removeNullValues(newProduct),
-      message: 'Product created successfully'
-    };
+    const response = buildSingleResponse(removeNullValues(newProduct), 'Product created successfully');
 
     res.status(201).json(response);
 
   } catch (error) {
-    console.error('❌ Error creating product:', error);
+  log.error('Error creating product', error as any);
     if (error instanceof Error && error.message.includes('Invalid category')) {
       throw error;
     }
@@ -206,8 +194,8 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
 };
 
 export const updateProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('✏️ Updating product');
   const { id } = req.params;
+  log.info('Updating product', { module: 'product', id });
   const updateData: UpdateProductDto = req.body;
 
   try {
@@ -254,16 +242,12 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
     CacheService.clearPattern('products');
     CacheService.del(CacheService.generateKey('product', id));
 
-    const response: ApiResponse<Product> = {
-      success: true,
-      data: removeNullValues(updatedProduct),
-      message: 'Product updated successfully'
-    };
+    const response = buildSingleResponse(removeNullValues(updatedProduct), 'Product updated successfully');
 
     res.json(response);
 
   } catch (error) {
-    console.error('❌ Error updating product:', error);
+  log.error('Error updating product', error as any);
     if (error instanceof Error && (error.message.includes('not found') || error.message.includes('Invalid category'))) {
       throw error;
     }
@@ -272,8 +256,8 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
 };
 
 export const deleteProduct = async (req: Request, res: Response): Promise<void> => {
-  console.log('🗑️ Deleting product');
   const { id } = req.params;
+  log.info('Deleting product', { module: 'product', id });
 
   try {
     const productRepo = getProductRepository();
@@ -298,16 +282,12 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
     CacheService.clearPattern('products');
     CacheService.del(CacheService.generateKey('product', id));
 
-    const response: ApiResponse<null> = {
-      success: true,
-      data: null,
-      message: 'Product deleted successfully'
-    };
+    const response = buildSingleResponse(null, 'Product deleted successfully');
 
     res.json(response);
 
   } catch (error) {
-    console.error('❌ Error deleting product:', error);
+  log.error('Error deleting product', error as any);
     if (error instanceof Error && error.message.includes('not found')) {
       throw error;
     }
@@ -316,24 +296,20 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
 };
 
 export const getLowStockProducts = async (req: Request, res: Response): Promise<void> => {
-  console.log('⚠️ Getting low stock products');
   const { threshold = 10 } = req.query;
+  log.info('Getting low stock products', { module: 'product', threshold });
 
   try {
     const productRepo = getProductRepository();
     
     const lowStockProducts = await productRepo.findLowStock(parseInt(threshold.toString()));
 
-    const response: ApiResponse<Product[]> = {
-      success: true,
-      data: lowStockProducts.map(product => removeNullValues(product)),
-      message: 'Low stock products retrieved successfully'
-    };
+    const response = buildSingleResponse(lowStockProducts.map(product => removeNullValues(product)), 'Low stock products retrieved successfully');
 
     res.json(response);
 
   } catch (error) {
-    console.error('❌ Error getting low stock products:', error);
+  log.error('Error getting low stock products', error as any);
     throw createError.internal('Failed to retrieve low stock products');
   }
 };

@@ -1,16 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import { log } from '../config';
 
-// Extender la interfaz Request para incluir contexto de logging
-declare global {
-  namespace Express {
-    interface Request {
-      requestId?: string;
-      startTime?: number;
-      logger?: typeof log;
-    }
-  }
-}
+import { log } from '../config';
 
 // Middleware para agregar contexto único a cada request
 export const addRequestContext = (req: Request, res: Response, next: NextFunction) => {
@@ -195,10 +185,4 @@ export const createModuleLogger = (moduleName: string) => ({
     log.debug(message, { ...meta, module: moduleName })
 });
 
-export default {
-  addRequestContext,
-  httpLogger,
-  errorLogger,
-  webhookLogger,
-  createModuleLogger
-};
+// Intentionally no default export to avoid namespace-style pattern; use named imports instead.

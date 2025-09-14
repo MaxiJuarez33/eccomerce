@@ -1,10 +1,13 @@
 // src/controllers/payment/status.controller.ts
-import { Request, Response } from 'express';
-import { createError } from '../../middleware/error.middleware';
-import { AuthenticatedRequest } from '../../middleware';
-import { supabase } from '../../config/supabase';
-import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
+import { Response } from 'express';
+
+import { log } from '../../config/logger';
 import { getPaymentById } from '../../config/mercadopago';
+import { supabase } from '../../config/supabase';
+import { AuthenticatedRequest } from '../../middleware';
+import { createError } from '../../middleware/error.middleware';
+import { ErrorCode } from '../../types/error-codes';
+import { ApiResponse, PaymentStatus } from '../../types';
 
 /**
  * Controlador para consultar y actualizar manualmente el estado del pago
@@ -12,11 +15,11 @@ import { getPaymentById } from '../../config/mercadopago';
  */
 export const checkAndUpdatePaymentStatus = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   const { order_id } = req.params;
-    try {
+  try {
     // Verificar que la orden exista y pertenezca al usuario
     const { data: orderData, error: orderError } = await supabase
       .from('orders')
@@ -25,9 +28,9 @@ export const checkAndUpdatePaymentStatus = async (req: AuthenticatedRequest, res
       .single();
 
     if (orderError || !orderData) {
-      throw createError.notFound('Order not found', 'ORDER_NOT_FOUND');
+      throw createError.notFound('Order not found', ErrorCode.ORDER_NOT_FOUND);
     }    if (orderData.user_id !== req.user.id && !req.user.isAdmin) {
-      throw createError.forbidden('Cannot access other user\'s order', 'FORBIDDEN');
+      throw createError.forbidden('Cannot access other user\'s order', ErrorCode.FORBIDDEN);
     }
 
     // Buscar el payment_id en la base de datos
@@ -40,26 +43,26 @@ export const checkAndUpdatePaymentStatus = async (req: AuthenticatedRequest, res
       .maybeSingle();
 
     if (paymentError || !paymentData) {
-      throw createError.notFound('No payment found for this order', 'PAYMENT_NOT_FOUND');
+      throw createError.notFound('No payment found for this order', ErrorCode.PAYMENT_NOT_FOUND);
     }
 
     const payment = paymentData;
     const externalId = payment.external_id;
     
     if (!externalId) {
-      throw createError.badRequest('No payment reference found for this order', 'PAYMENT_REF_MISSING');
+      throw createError.badRequest('No payment reference found for this order', ErrorCode.INVALID_REQUEST_FORMAT);
     }// Verificar el estado actual del pago en MercadoPago
     let mpPayment;
     try {
       mpPayment = await getPaymentById(externalId);
-      console.log('Payment details from MercadoPago:', mpPayment);
+      log.payment('Fetched payment from MercadoPago', { external_id: externalId });
     } catch (error) {
-      throw createError.internal('Could not verify payment with MercadoPago', 'MP_SERVICE_ERROR');
+      throw createError.internal('Could not verify payment with MercadoPago', ErrorCode.INTERNAL_ERROR);
     }
 
     // Obtener el estado actual en MercadoPago
-    const mpStatus = mpPayment.status;
-    console.log(`Payment status from MercadoPago: ${mpStatus}`);
+  const mpStatus = mpPayment.status;
+  log.payment('MercadoPago status retrieved', { external_id: externalId, mp_status: mpStatus });
     
     // Actualizar nuestro registro según el estado en MercadoPago si es necesario
     let paymentStatus = payment.status;
@@ -116,7 +119,8 @@ export const checkAndUpdatePaymentStatus = async (req: AuthenticatedRequest, res
     };
 
     res.status(200).json(response);
-  } catch (error) {
+  } catch (error: any) {
+    log.error('checkAndUpdatePaymentStatus error', { order_id, error });
     throw error;
   }
 };

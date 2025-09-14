@@ -1,24 +1,19 @@
 import { Response } from 'express';
-import { createError } from '../middleware/error.middleware';
-import { AuthenticatedRequest } from '../middleware';
+
+import { log } from '../config/logger';
 import { supabase } from '../config/supabase';
-import { ApiResponse, OrderStatus } from '../types';
-import { getOrderEmailService, OrderEmailService } from '../services/email';
 import { 
-  GetAllOrdersQueryDto, 
-  UpdateOrderStatusDto, 
-  OrderSearchDto,
-  OrderStatsQueryDto,
-  OrderListResponse,
-  OrderStatsResponse,
-  OrderSearchResponse,
-  ORDER_STATUSES,
-  OrderStatusType,
   isValidStatusTransition,
   FullOrderUpdateDto,
   CancelOrderDto,
   CancelOrderResponse
 } from '../dto/order.admin.dto';
+import { AuthenticatedRequest } from '../middleware';
+import { createError } from '../middleware/error.middleware';
+import { getOrderEmailService, OrderEmailService } from '../services/email';
+import { OrderStatus } from '../types';
+import { buildPaginatedResponse, buildSingleResponse, OrderBase } from '../types/domain';
+import { ErrorCode } from '../types/error-codes';
 
 /**
  * Controlador para gestión administrativa de órdenes
@@ -27,14 +22,14 @@ import {
 
 export const getAllOrders = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Admin access required', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Admin access required', ErrorCode.ADMIN_REQUIRED);
   }
   try {
-    console.log('🔧 Admin getting all orders');
+    log.order('Admin listando todas las órdenes');
     
     // Handle query parameters
     const page = req.query.page ? parseInt(req.query.page as string) : 1;
@@ -128,7 +123,7 @@ export const getAllOrders = async (req: AuthenticatedRequest, res: Response): Pr
       .order(sortBy, { ascending });
 
     if (error) {
-      console.error('❌ Error fetching orders:', error);
+      log.error('Error obteniendo órdenes', { error: error.message });
       throw createError.internal(`Database error: ${error.message}`);
     }
 
@@ -151,50 +146,43 @@ export const getAllOrders = async (req: AuthenticatedRequest, res: Response): Pr
     const { count: totalCount, error: countError } = await countQuery;
 
     if (countError) {
-      console.warn('⚠️ Could not get total count:', countError);
-    }    console.log(`✅ Retrieved ${orders?.length || 0} orders for admin`);
+      log.warn('No se pudo obtener total de órdenes', { error: countError.message });
+    }
+    log.success('Órdenes recuperadas para admin', { count: orders?.length || 0 });
     
-    const response: OrderListResponse = {
-      data: orders || [],
-      meta: {
-        total: totalCount || 0,
-        page: page,
-        limit: limit,
-        pages: Math.ceil((totalCount || 0) / limit),
-        filters: {
-          status,
-          startDate,
-          endDate,
-          userEmail,
-          minAmount: minAmount?.toString(),
-          maxAmount: maxAmount?.toString(),
-          paymentMethod,
-          sortBy,
-          sortOrder
-        }
-      }
+    const base = buildPaginatedResponse<OrderBase>({ data: (orders || []) as OrderBase[], total: totalCount || 0, page, limit });
+    // Preserve admin-only filter echo
+    (base.meta as any).filters = {
+      status,
+      startDate,
+      endDate,
+      userEmail,
+      minAmount: minAmount?.toString(),
+      maxAmount: maxAmount?.toString(),
+      paymentMethod,
+      sortBy,
+      sortOrder
     };
-
-    res.status(200).json(response);
+    res.status(200).json(base);
   } catch (error) {
-    console.error('❌ Error in getAllOrders:', error);
+    log.error('Error en getAllOrders', error as any);
     throw error;
   }
 };
 
 export const getOrderByIdAdmin = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Admin access required', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Admin access required', ErrorCode.ADMIN_REQUIRED);
   }
 
   const { id } = req.params;
 
   try {
-    console.log(`🔧 Admin getting order ${id}`);
+    log.order('Admin obteniendo orden', { order_id: id });
 
     // Get order with full details (no user restriction for admin)
     const { data: order, error } = await supabase
@@ -242,34 +230,29 @@ export const getOrderByIdAdmin = async (req: AuthenticatedRequest, res: Response
       throw createError.notFound('Order not found');
     }
 
-    console.log(`✅ Admin retrieved order ${id} successfully`);
+  log.success('Orden recuperada por admin', { order_id: id });
 
-    const response: ApiResponse = {
-      success: true,
-      data: order
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse<OrderBase>(order as OrderBase));
   } catch (error) {
-    console.error(`❌ Error in getOrderByIdAdmin for order ${id}:`, error);
+    log.error('Error en getOrderByIdAdmin', { order_id: id, error });
     throw error;
   }
 };
 
 export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Admin access required', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Admin access required', ErrorCode.ADMIN_REQUIRED);
   }
 
   const { id } = req.params;
   const { status, notes } = req.body;
 
   try {
-    console.log(`🔧 Admin updating order ${id} status to ${status}`);
+    log.order('Admin actualizando estado de orden', { order_id: id, new_status: status });
 
     // Validate status
     const validStatuses = Object.values(OrderStatus);
@@ -326,36 +309,30 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
       .single();
 
     if (updateError) {
-      console.error('❌ Error updating order status:', updateError);
+      log.error('Error actualizando estado de orden', { order_id: id, error: updateError.message });
       throw createError.internal(`Error updating order: ${updateError.message}`);
     }
 
-    console.log(`✅ Order ${id} status updated to ${status} by admin ${req.user.email}`);
+  log.success('Estado de orden actualizado', { order_id: id, status, admin: req.user.email });
 
-    const response: ApiResponse = {
-      success: true,
-      data: updatedOrder,
-      message: `Order status updated to ${status}`
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse<OrderBase>(updatedOrder as OrderBase, `Order status updated to ${status}`));
   } catch (error) {
-    console.error(`❌ Error in updateOrderStatus for order ${id}:`, error);
+    log.error('Error en updateOrderStatus', { order_id: id, error });
     throw error;
   }
 };
 
 export const getOrderStatistics = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Admin access required', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Admin access required', ErrorCode.ADMIN_REQUIRED);
   }
 
   try {
-    console.log('🔧 Admin getting order statistics');
+    log.order('Admin obteniendo estadísticas de órdenes');
 
     // Get orders by status count
     const { data: statusCounts, error: statusError } = await supabase
@@ -378,27 +355,27 @@ export const getOrderStatistics = async (req: AuthenticatedRequest, res: Respons
 
     // Get today's orders
     const today = new Date().toISOString().split('T')[0];
-    const { count: todayOrders, error: todayError } = await supabase
+    const { count: todayOrders } = await supabase
       .from('orders')
       .select('*', { count: 'exact', head: true })
       .gte('created_at', `${today}T00:00:00Z`)
       .lte('created_at', `${today}T23:59:59Z`);
 
     // Get total sales today
-    const { data: todaySales, error: salesError } = await supabase
+    const { data: todaySales } = await supabase
       .from('orders')
       .select('total_amount')
       .gte('created_at', `${today}T00:00:00Z`)
       .lte('created_at', `${today}T23:59:59Z`);
 
     const totalSalesToday = todaySales?.reduce((sum, order) => sum + parseFloat(order.total_amount || '0'), 0) || 0;    // Get pending orders count
-    const { count: pendingOrders, error: pendingError } = await supabase
+    const { count: pendingOrders } = await supabase
       .from('orders')
       .select('*', { count: 'exact', head: true })
       .eq('status', OrderStatus.PENDING);
 
     // Get average order value
-    const { data: allOrders, error: avgError } = await supabase
+    const { data: allOrders } = await supabase
       .from('orders')
       .select('total_amount')
       .not('status', 'eq', 'cancelled');
@@ -408,7 +385,7 @@ export const getOrderStatistics = async (req: AuthenticatedRequest, res: Respons
       : 0;
 
     // Get top products (basic)
-    const { data: topProducts, error: topProductsError } = await supabase
+    const { data: topProducts } = await supabase
       .from('order_items')
       .select(`
         product_id,
@@ -443,26 +420,21 @@ export const getOrderStatistics = async (req: AuthenticatedRequest, res: Respons
         return { data: sortedProducts, error: null };
       });
 
-    console.log('✅ Order statistics retrieved successfully');
+  log.success('Estadísticas de órdenes obtenidas');
 
-    const response: ApiResponse = {
-      success: true,
-      data: {
-        ordersByStatus: statusCounts || {},
-        todayStats: {
-          ordersCount: todayOrders || 0,
-          totalSales: totalSalesToday,
-          pendingOrders: pendingOrders || 0
-        },
-        averageOrderValue: Math.round(averageOrderValue * 100) / 100, // Round to 2 decimals
-        topProducts: topProducts || [],
-        generatedAt: new Date().toISOString()
-      }
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse<any>({
+      ordersByStatus: statusCounts || {},
+      todayStats: {
+        ordersCount: todayOrders || 0,
+        totalSales: totalSalesToday,
+        pendingOrders: pendingOrders || 0
+      },
+      averageOrderValue: Math.round(averageOrderValue * 100) / 100,
+      topProducts: topProducts || [],
+      generatedAt: new Date().toISOString()
+    }));
   } catch (error) {
-    console.error('❌ Error in getOrderStatistics:', error);
+    log.error('Error en getOrderStatistics', error as any);
     throw error;
   }
 };
@@ -471,11 +443,11 @@ export const getOrderStatistics = async (req: AuthenticatedRequest, res: Respons
  * Gestión completa de una orden - Actualizar múltiples campos
  */
 export const updateOrderComplete = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
   try {
-    const { id } = req.params;
     const updateData = req.body as FullOrderUpdateDto;
 
-    console.log(`🔧 Updating complete order ${id} with data:`, updateData);
+  log.order('Actualizando orden completa', { order_id: id, fields: Object.keys(updateData) });
 
     // Verificar que la orden existe
     const { data: existingOrder, error: fetchError } = await supabase
@@ -485,7 +457,7 @@ export const updateOrderComplete = async (req: AuthenticatedRequest, res: Respon
       .single();
 
     if (fetchError) {
-      console.error('❌ Error fetching order:', fetchError);
+      log.error('Error obteniendo orden para update completo', { order_id: id, error: fetchError.message });
       throw createError.notFound(`Order with ID ${id} not found`);
     }
 
@@ -494,7 +466,7 @@ export const updateOrderComplete = async (req: AuthenticatedRequest, res: Respon
       if (!isValidStatusTransition(existingOrder.status, updateData.status)) {
         throw createError.badRequest(
           `Invalid status transition from ${existingOrder.status} to ${updateData.status}`,
-          'INVALID_STATUS_TRANSITION'
+          ErrorCode.INVALID_STATUS_TRANSITION
         );
       }
     }
@@ -535,21 +507,15 @@ export const updateOrderComplete = async (req: AuthenticatedRequest, res: Respon
       .single();
 
     if (updateError) {
-      console.error('❌ Error updating order:', updateError);
+      log.error('Error actualizando orden completa', { order_id: id, error: updateError.message });
       throw createError.internal('Failed to update order');
     }
 
-    console.log('✅ Order updated successfully:', updatedOrder.id);
+  log.success('Orden actualizada completamente', { order_id: updatedOrder.id });
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'Order updated successfully',
-      data: updatedOrder
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse<OrderBase>(updatedOrder as OrderBase, 'Order updated successfully'));
   } catch (error) {
-    console.error('❌ Error in updateOrderComplete:', error);
+    log.error('Error en updateOrderComplete', { order_id: id, error });
     throw error;
   }
 };
@@ -558,11 +524,11 @@ export const updateOrderComplete = async (req: AuthenticatedRequest, res: Respon
  * Cancelar una orden con mensaje personalizado al cliente
  */
 export const cancelOrderWithMessage = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
   try {
-    const { id } = req.params;
     const { reason, customer_message, send_notification = true, process_refund = false } = req.body as CancelOrderDto;
 
-    console.log(`❌ Cancelling order ${id} with reason:`, reason);    // Verificar que la orden existe y no está ya cancelada
+  log.order('Cancelando orden', { order_id: id, reason });    // Verificar que la orden existe y no está ya cancelada
     const { data: existingOrder, error: fetchError } = await supabase
       .from('orders')
       .select(`
@@ -583,16 +549,16 @@ export const cancelOrderWithMessage = async (req: AuthenticatedRequest, res: Res
       .single();
 
     if (fetchError) {
-      console.error('❌ Error fetching order:', fetchError);
+      log.error('Error obteniendo orden para cancelación', { order_id: id, error: fetchError.message });
       throw createError.notFound(`Order with ID ${id} not found`);
     }
 
     if (existingOrder.status === 'cancelled') {
-      throw createError.badRequest('Order is already cancelled', 'ORDER_ALREADY_CANCELLED');
+      throw createError.badRequest('Order is already cancelled', ErrorCode.ORDER_ALREADY_CANCELLED);
     }
 
     if (existingOrder.status === 'delivered') {
-      throw createError.badRequest('Cannot cancel a delivered order', 'CANNOT_CANCEL_DELIVERED');
+      throw createError.badRequest('Cannot cancel a delivered order', ErrorCode.CANNOT_CANCEL_DELIVERED);
     }
 
     // Actualizar la orden a cancelada
@@ -610,7 +576,7 @@ export const cancelOrderWithMessage = async (req: AuthenticatedRequest, res: Res
       .single();
 
     if (updateError) {
-      console.error('❌ Error cancelling order:', updateError);
+      log.error('Error cancelando orden', { order_id: id, error: updateError.message });
       throw createError.internal('Failed to cancel order');
     }    // Preparar respuesta
     const notifications = {
@@ -639,26 +605,26 @@ export const cancelOrderWithMessage = async (req: AuthenticatedRequest, res: Res
         notifications.email_sent = emailResult.success;
 
         if (emailResult.success) {
-          console.log(`✅ Cancellation email sent to ${existingOrder.users.email}`);
+          log.email('Email de cancelación enviado', { to: existingOrder.users.email, order_id: id });
         } else {
-          console.error(`❌ Failed to send cancellation email: ${emailResult.error}`);
+          log.error('Fallo envío email de cancelación', { order_id: id, error: emailResult.error });
         }
 
       } catch (emailError) {
-        console.error('❌ Error sending cancellation email:', emailError);
+        log.error('Error enviando email de cancelación', { order_id: id, error: (emailError as any)?.message });
         // No fallar la cancelación por errores de email
       }
     }
 
     // TODO: Implementar procesamiento de reembolso
     if (process_refund) {
-      console.log(`💰 Would process refund for order ${id}, amount: ${existingOrder.total_amount}`);
+      log.payment('Refund pendiente de implementar', { order_id: id, amount: existingOrder.total_amount });
       // notifications.refund_processed = true; // Cuando se implemente el servicio de pagos
     }
 
-    console.log('✅ Order cancelled successfully:', cancelledOrder.id);
+  log.success('Orden cancelada', { order_id: cancelledOrder.id });
 
-    const response: CancelOrderResponse = {
+    const cancelResponse: CancelOrderResponse = {
       success: true,
       message: 'Order cancelled successfully',
       order: {
@@ -669,10 +635,9 @@ export const cancelOrderWithMessage = async (req: AuthenticatedRequest, res: Res
       },
       notifications
     };
-
-    res.status(200).json(response);
+    res.status(200).json(cancelResponse);
   } catch (error) {
-    console.error('❌ Error in cancelOrderWithMessage:', error);
+    log.error('Error en cancelOrderWithMessage', { order_id: id, error });
     throw error;
   }
 };
@@ -682,18 +647,18 @@ export const cancelOrderWithMessage = async (req: AuthenticatedRequest, res: Res
  */
 export const updateOrderShipping = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Admin access required', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Admin access required', ErrorCode.ADMIN_REQUIRED);
   }
 
   const { id } = req.params;
   const { shipping_threshold, shipping_amount } = req.body;
 
   try {
-    console.log(`🚚 Admin updating shipping for order ${id}`);
+    log.order('Actualizando shipping de orden', { order_id: id });
 
     // Verificar que la orden existe
     const { data: existingOrder, error: fetchError } = await supabase
@@ -741,17 +706,11 @@ export const updateOrderShipping = async (req: AuthenticatedRequest, res: Respon
       throw createError.internal(`Error updating order shipping: ${updateError.message}`);
     }
 
-    console.log('✅ Order shipping updated successfully:', updatedOrder.id);
+  log.success('Shipping de orden actualizado', { order_id: updatedOrder.id });
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'Order shipping updated successfully',
-      data: updatedOrder
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse<OrderBase>(updatedOrder as OrderBase, 'Order shipping updated successfully'));
   } catch (error) {
-    console.error('❌ Error in updateOrderShipping:', error);
+    log.error('Error en updateOrderShipping', { order_id: id, error });
     throw error;
   }
 };

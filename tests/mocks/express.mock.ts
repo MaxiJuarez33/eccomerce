@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { AuthenticatedRequest } from '../../src/middleware/auth.middleware';
 
 export const createMockRequest = (body: any = {}, params: any = {}, query: any = {}, user?: any): Partial<AuthenticatedRequest> => ({

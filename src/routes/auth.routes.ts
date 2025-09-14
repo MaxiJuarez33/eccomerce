@@ -1,10 +1,11 @@
 import { Router, Request, Response, NextFunction } from 'express';
+
 import { log } from '../config';
+import * as authController from '../controllers/auth-supabase.controller';
+import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';
 import { authenticate } from '../middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { validateDto } from '../middleware/validation.middleware';
-import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';
-import * as authController from '../controllers/auth-supabase.controller';
 
 const router = Router();
 
@@ -27,6 +28,9 @@ const router = Router();
  *     responses:
  *       201:
  *         description: User registered
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AuthLoginResponse' }
  *       400:
  *         description: Validation error
  *       409:
@@ -47,6 +51,9 @@ const router = Router();
  *     responses:
  *       200:
  *         description: Authenticated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AuthLoginResponse' }
  *       401:
  *         description: Invalid credentials
  * /auth/me:
@@ -57,6 +64,9 @@ const router = Router();
  *     responses:
  *       200:
  *         description: Profile data
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AuthUser' }
  *       401:
  *         description: Unauthorized
  *   put:
@@ -74,6 +84,40 @@ const router = Router();
  *     responses:
  *       200:
  *         description: Updated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AuthUser' }
+ *       401:
+ *         description: Unauthorized
+ * /auth/refresh:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Refresh access token using a valid refresh token
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/AuthRefreshRequest'
+ *     responses:
+ *       200:
+ *         description: New access & refresh tokens
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AuthRefreshResponse' }
+ *       401:
+ *         description: Invalid or expired refresh token
+ * /auth/logout:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Invalidate refresh tokens by bumping token_version
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200:
+ *         description: Logged out (token_version incremented)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AuthLogoutResponse' }
  *       401:
  *         description: Unauthorized
  */
@@ -94,6 +138,8 @@ const authDebugMiddleware = (req: Request, res: Response, next: NextFunction): v
 // Usar middleware de validación y debug
 router.post('/register', authDebugMiddleware, validateDto(RegisterDto), asyncHandler(authController.register));
 router.post('/login', authDebugMiddleware, validateDto(LoginDto), asyncHandler(authController.login));
+router.post('/refresh', authDebugMiddleware, asyncHandler(authController.refresh));
+router.post('/logout', authenticate, asyncHandler(authController.logout));
 
 router.get('/me', authenticate, asyncHandler(authController.getProfile));
 router.put('/me', authenticate, validateDto(UpdateProfileDto), asyncHandler(authController.updateProfile));

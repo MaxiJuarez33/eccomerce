@@ -1,3 +1,4 @@
+import { Type, Transform } from 'class-transformer';
 import { 
   IsString, 
   IsOptional, 
@@ -7,12 +8,11 @@ import {
   IsEmail,
   IsInt,
   Min,
-  Max,
   MinLength,
   MaxLength,
   IsBoolean
 } from 'class-validator';
-import { Type, Transform } from 'class-transformer';
+import { OrderBase } from '../types/domain';
 
 // Estados válidos de órdenes
 export const ORDER_STATUSES = [
@@ -244,10 +244,10 @@ export class CancelOrderDto {
 
 // Response para operaciones de cancelación
 export interface CancelOrderResponse {
-  success: boolean;
+  success: true;
   message: string;
   order: {
-    id: number;
+    id: number | string;
     status: string;
     cancelled_at: string;
     cancellation_reason: string;
@@ -276,25 +276,29 @@ export function isValidStatusTransition(from: OrderStatusType, to: OrderStatusTy
 }
 
 // Response interfaces
+export interface OrderListResponseMetaFilters {
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+  userEmail?: string;
+  minAmount?: string;
+  maxAmount?: string;
+  paymentMethod?: string;
+  sortBy?: string;
+  sortOrder?: string;
+}
+
 export interface OrderListResponse {
-  data: any[];
+  success: true;
+  data: OrderBase[];
   meta: {
     total: number;
     page: number;
     limit: number;
     pages: number;
-    filters: {
-      status?: string;
-      startDate?: string;
-      endDate?: string;
-      userEmail?: string;
-      minAmount?: string;
-      maxAmount?: string;
-      paymentMethod?: string;
-      sortBy?: string;
-      sortOrder?: string;
-    };
+    filters: OrderListResponseMetaFilters;
   };
+  message?: string;
 }
 
 export interface OrderStatsResponse {
@@ -311,11 +315,32 @@ export interface OrderStatsResponse {
   };
 }
 
+// Unified statistics response used by controller (wrapped by buildSingleResponse in controller)
+export interface OrderStatisticsResponseData {
+  ordersByStatus: Record<string, number>;
+  todayStats: {
+    ordersCount: number;
+    totalSales: number;
+    pendingOrders: number;
+  };
+  averageOrderValue: number;
+  topProducts: Array<{ product: { id: string | number; name: string; image_folder?: string | null }; totalQuantity: number }>;
+  generatedAt: string; // ISO timestamp
+}
+
+export interface OrderStatisticsSingleResponse {
+  success: true;
+  data: OrderStatisticsResponseData;
+  message?: string;
+}
+
 export interface OrderSearchResponse {
-  data: any[];
+  success: true;
+  data: OrderBase[];
   meta: {
     total: number;
     query: string;
     searchFields: string[];
   };
+  message?: string;
 }

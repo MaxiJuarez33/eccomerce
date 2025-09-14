@@ -4,6 +4,8 @@
  */
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+import { log } from '../config';
 import { 
   IDatabase, 
   IAuthDatabase, 
@@ -35,18 +37,18 @@ export class SupabaseDatabase implements IDatabase, IAuthDatabase, IStorageDatab
     try {
       const { error } = await this.client.from('users').select('id').limit(1);
       if (error && error.code !== '42P01') { // Ignore "relation does not exist" for empty DBs
-        console.warn('⚠️ Supabase connection test warning:', error.message);
+        log.warn('Supabase connection test warning:', error.message);
       }
-      console.log('✅ Supabase database connected successfully');
+      log.info('Supabase database connected successfully');
     } catch (error) {
-      console.error('❌ Supabase connection error:', error);
+      log.error('Supabase connection error:', error);
       throw error;
     }
   }
 
   async disconnect(): Promise<void> {
     // Supabase doesn't require explicit disconnection
-    console.log('🔌 Supabase client closed (no explicit close needed)');
+    log.info('Supabase client closed (no explicit close needed)');
   }
 
   async isHealthy(): Promise<boolean> {
@@ -110,7 +112,7 @@ export class SupabaseDatabase implements IDatabase, IAuthDatabase, IStorageDatab
 
   async insert<T = any>(table: string, data: any, options?: MutationOptions): Promise<DatabaseResponse<T>> {
     try {
-      let query = this.client.from(table).insert(data);
+  const query = this.client.from(table).insert(data);
 
       // For insert, we need to handle select separately
       if (options?.returning) {
@@ -244,7 +246,7 @@ export class SupabaseDatabase implements IDatabase, IAuthDatabase, IStorageDatab
     }
   }
 
-  async signOut(token: string): Promise<DatabaseResponse<any>> {
+  async signOut(): Promise<DatabaseResponse<any>> {
     try {
       const { error } = await this.client.auth.signOut();
 
@@ -260,7 +262,7 @@ export class SupabaseDatabase implements IDatabase, IAuthDatabase, IStorageDatab
     }
   }
 
-  async getUser(userId: string): Promise<DatabaseResponse<any>> {
+  async getUser(): Promise<DatabaseResponse<any>> {
     try {
       const { data, error } = await this.client.auth.getUser();
 

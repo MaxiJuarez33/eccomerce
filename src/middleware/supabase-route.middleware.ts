@@ -1,6 +1,8 @@
 // Middleware para detectar y manejar rutas que usan Supabase API directamente
 import { Request, Response, NextFunction } from 'express';
 
+import { log } from '../config';
+
 // Lista de rutas que ya están migradas a Supabase API
 const SUPABASE_API_ROUTES = [
   '/api/auth/register',
@@ -23,7 +25,7 @@ export const supabaseRouteDetector = (req: Request, res: Response, next: NextFun
   (req as any).usesSupabaseAPI = isSupabaseRoute;
   
   if (isSupabaseRoute) {
-    console.log(`🚀 Route ${req.path} using Supabase API directly`);
+    log.info(`supabase route detected path=${req.path}`);
   }
 
   next();

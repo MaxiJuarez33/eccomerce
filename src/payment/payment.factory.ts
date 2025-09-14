@@ -2,18 +2,19 @@
  * Payment Factory - Creates payment provider instances based on configuration
  */
 
+import { log } from '../config';
 import { 
   IPaymentProvider, 
   PaymentConfig, 
-  PaymentProvider 
+  PaymentProvider, 
+  Currency
 } from '../interfaces/payment.interface';
 
 // Import all providers statically to avoid dynamic import issues
-import { MercadoPagoProvider } from './mercadopago.payment.js';
-import { StripeProvider } from './stripe.payment.js';
-import { PayPalProvider } from './paypal.payment.js';
-import { MockPaymentProvider } from './mock.payment.js';
-import { log } from '../config';
+import { MercadoPagoProvider } from './mercadopago.payment';
+import { MockPaymentProvider } from './mock.payment';
+import { PayPalProvider } from './paypal.payment';
+import { StripeProvider } from './stripe.payment';
 
 export class PaymentFactory {
   private static instances: Map<PaymentProvider, IPaymentProvider> = new Map();
@@ -67,10 +68,13 @@ export class PaymentFactory {
     const provider = (process.env.PAYMENT_PROVIDER || 'mercadopago') as PaymentProvider;
     const environment = (process.env.NODE_ENV === 'production' ? 'production' : 'sandbox') as 'production' | 'sandbox';
     
+    const currencyEnv = (process.env.PAYMENT_CURRENCY || 'ARS').toUpperCase();
+    const currency: Currency = ['ARS','USD','EUR','BRL','MXN'].includes(currencyEnv) ? (currencyEnv as Currency) : 'ARS';
+
     const baseConfig: PaymentConfig = {
       provider,
       environment,
-      currency: (process.env.PAYMENT_CURRENCY || 'ARS') as any,
+      currency,
       successUrl: process.env.PAYMENT_SUCCESS_URL || `${process.env.FRONTEND_URL}/order/success`,
       failureUrl: process.env.PAYMENT_FAILURE_URL || `${process.env.FRONTEND_URL}/order/failure`,
       pendingUrl: process.env.PAYMENT_PENDING_URL || `${process.env.FRONTEND_URL}/order/pending`,
@@ -198,7 +202,12 @@ export class PaymentFactory {
    * Health check for all cached providers
    */
   static async healthCheckAll(): Promise<Record<PaymentProvider, boolean>> {
-    const results: Record<PaymentProvider, boolean> = {} as any;
+    const results: Record<PaymentProvider, boolean> = {
+      mercadopago: false,
+      stripe: false,
+      paypal: false,
+      mock: false
+    };
     
     for (const [provider, instance] of this.instances) {
       try {

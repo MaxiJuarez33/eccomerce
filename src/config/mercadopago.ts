@@ -1,6 +1,8 @@
 // src/config/mercadopago.ts
-import { MercadoPagoConfig, Payment, Preference, MerchantOrder } from 'mercadopago';
 import dotenv from 'dotenv';
+import { MercadoPagoConfig, Payment, Preference, MerchantOrder } from 'mercadopago';
+
+import { log } from './logger';
 
 dotenv.config();
 
@@ -47,12 +49,7 @@ const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:4321').replac
 const backendUrl = (process.env.BACKEND_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 // Log configured URLs for debugging
-console.log('Configured URLs:', {
-  frontendUrl,
-  backendUrl,
-  FRONTEND_URL: process.env.FRONTEND_URL,
-  BACKEND_URL: process.env.BACKEND_URL
-});
+log.debug('MercadoPago configured URLs', { module: 'mercadopago', frontendUrl, backendUrl });
 
 // Helper para crear una preferencia de pago
 export async function createPaymentPreference(
@@ -80,7 +77,7 @@ export async function createPaymentPreference(
       picture_url: item.picture_url
     }));
     
-    console.log('Creating payment preference with frontendUrl:', frontendUrl);
+  log.debug('Creating payment preference', { module: 'mercadopago', frontendUrl });
 
     // Create preference data with proper structure
     const preferenceData = {
@@ -101,49 +98,32 @@ export async function createPaymentPreference(
       external_reference: metadata.order_id?.toString()
     };
     
-    console.log('Final preference data:', JSON.stringify(preferenceData, null, 2));
+  log.verbose('Preference payload', { module: 'mercadopago', preferenceData });
     
     // CORRECCIÓN: El SDK v2 requiere { body: ... }
     const preference = await preferenceClient.create({ body: preferenceData });
     
-    console.log('Preference created successfully:', {
-      id: preference.id,
-      init_point: preference.init_point
-    });
+    log.info('Preference created', { module: 'mercadopago', id: (preference as any).id, init: (preference as any).init_point });
     
     return preference as unknown as PreferenceResponseType;
   } catch (error: any) {
-    console.error('Error creating payment preference:', {
-      message: error.message,
-      status: error.status,
-      cause: error.cause,
-      // Log the full error response if available
-      response: error.response?.data || error.response
-    });
-    throw error;
+    log.error('Error creating payment preference', { module: 'mercadopago', error: { message: error.message, status: error.status, cause: error.cause, response: error.response?.data || error.response } });
+    throw error; // upstream handler decides response
   }
 }
 
 // Helper para buscar pagos por ID
 export async function getPaymentById(paymentId: string): Promise<PaymentResponseType> {
   try {
-    console.log(`Attempting to get payment details for ID: ${paymentId}`);
-    console.log(`Using MercadoPago access token: ${process.env.MERCADOPAGO_ACCESS_TOKEN?.substring(0, 8)}...`);
+    log.debug('Fetching payment', { module: 'mercadopago', paymentId });
     
     const paymentClient = new Payment(mercadopago);
     const payment = await paymentClient.get({ id: paymentId });
     
-    console.log(`Payment details retrieved successfully:`, JSON.stringify(payment, null, 2));
+  log.info('Payment retrieved', { module: 'mercadopago', paymentId });
     return payment as unknown as PaymentResponseType;
   } catch (error: any) {
-    console.error(`Error getting payment with ID ${paymentId}:`, {
-      message: error.message,
-      status: error.status,
-      cause: error.cause,
-      response: error.response?.data || error.response
-    });
-    
-    // Re-lanzamos el error para mejor manejo en la capa superior
+    log.error('Payment fetch failed', { module: 'mercadopago', paymentId, error: { message: error.message, status: error.status, cause: error.cause, response: error.response?.data || error.response } });
     throw new Error(`Failed to retrieve payment from MercadoPago: ${error.message}`);
   }
 }
@@ -151,8 +131,7 @@ export async function getPaymentById(paymentId: string): Promise<PaymentResponse
 // Helper para buscar orden por ID
 export async function getMerchantOrderById(merchantOrderId: string): Promise<MerchantOrderResponseType> {
   try {
-    console.log(`Attempting to get merchant order details for ID: ${merchantOrderId}`);
-    console.log(`Using MercadoPago access token: ${process.env.MERCADOPAGO_ACCESS_TOKEN?.substring(0, 8)}...`);
+    log.debug('Fetching merchant order', { module: 'mercadopago', merchantOrderId });
     
     const merchantOrderClient = new MerchantOrder(mercadopago);
       // Intentar diferentes formatos de parámetros según la documentación de MercadoPago
@@ -161,34 +140,17 @@ export async function getMerchantOrderById(merchantOrderId: string): Promise<Mer
       // Formato principal para SDK v2
       response = await merchantOrderClient.get({ merchantOrderId });
     } catch (firstError: any) {
-      console.warn(`Primary parameter format failed:`, firstError.message);
+      log.warn('Primary merchant order fetch attempt failed', { module: 'mercadopago', merchantOrderId, error: firstError.message });
       // Si falla, relanzar el error ya que solo hay un formato válido
       throw firstError;
     }
-    
-    console.log(`Merchant order details retrieved successfully:`, JSON.stringify(response, null, 2));
+    log.info('Merchant order retrieved', { module: 'mercadopago', merchantOrderId });
     return response as unknown as MerchantOrderResponseType;
-  } catch (error: any) {    console.error(`Error getting merchant order with ID ${merchantOrderId}:`, {
-      message: error.message,
-      status: error.status,
-      cause: error.cause,
-      response: error.response?.data || error.response,
-      accessTokenPresent: !!process.env.MERCADOPAGO_ACCESS_TOKEN,
-      accessTokenPrefix: process.env.MERCADOPAGO_ACCESS_TOKEN?.substring(0, 8),
-      environment: process.env.NODE_ENV
-    });
-    
-    // Agregar información específica sobre errores comunes
+  } catch (error: any) {
+    log.error('Merchant order fetch failed', { module: 'mercadopago', merchantOrderId, error: { message: error.message, status: error.status, cause: error.cause, response: error.response?.data || error.response, accessTokenPresent: !!process.env.MERCADOPAGO_ACCESS_TOKEN } });
     if (error.message?.includes('Invalid caller_id')) {
-      console.error('🚨 CREDENCIALES DE MERCADOPAGO INCORRECTAS:');
-      console.error('- Verifica que estés usando el access_token correcto');
-      console.error('- Para ambiente de prueba: usa credenciales de TEST');
-      console.error('- Para ambiente de producción: usa credenciales de PRODUCCIÓN');
-      console.error('- Verifica que la cuenta de MercadoPago tenga permisos adecuados');
-      console.error('- Token actual empieza con:', process.env.MERCADOPAGO_ACCESS_TOKEN?.substring(0, 8));
+  log.critical('MercadoPago credentials invalid', undefined, { module: 'mercadopago', tokenPrefix: process.env.MERCADOPAGO_ACCESS_TOKEN?.substring(0, 8) });
     }
-    
-    // Re-lanzamos el error para mejor manejo en la capa superior
     throw new Error(`Failed to retrieve merchant order from MercadoPago: ${error.message}`);
   }
 }

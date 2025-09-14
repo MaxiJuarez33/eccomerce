@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware';
-import { validateDto, validateParams } from '../middleware/validation.middleware';
-import { asyncHandler } from '../middleware/error.middleware';
-import { CreateAddressDto, UpdateAddressDto, AddressParamsDto } from '../dto/address.dto';
+
 import * as addressController from '../controllers/address.controller';
+import { CreateAddressDto, UpdateAddressDto, AddressParamsDto } from '../dto/address.dto';
+import { authenticate } from '../middleware';
+import { asyncHandler } from '../middleware/error.middleware';
+import { validateDto, validateParams } from '../middleware/validation.middleware';
 
 const router = Router();
 

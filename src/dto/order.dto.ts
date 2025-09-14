@@ -1,5 +1,5 @@
-import { IsInt, IsOptional, IsPositive, IsString, IsIn, IsNumber, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsPositive, IsString, IsIn, IsNumber, Min } from 'class-validator';
 
 export class CreateOrderDto {
   @Type(() => Number)

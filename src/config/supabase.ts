@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import * as dotenv from 'dotenv';
 
+import { log } from './logger';
+
 dotenv.config();
 
 // Verificar que las variables de entorno necesarias estén definidas
@@ -18,20 +20,19 @@ export const supabase = createClient(
 export async function testSupabaseConnection(): Promise<boolean> {
   try {
     // Intentar una consulta simple para verificar la conexión
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('users')
       .select('id')
       .limit(1);
     
     if (error) {
-      console.error('❌ Error al conectar con Supabase:', error);
+      log.error('Error al conectar con Supabase', { error });
       return false;
     }
-    
-    console.log('✅ Conexión a Supabase establecida con éxito');
+    log.success('Conexión a Supabase establecida con éxito');
     return true;
   } catch (error) {
-    console.error('❌ Error al conectar con Supabase:', error);
+    log.error('Error al conectar con Supabase', { error });
     return false;
   }
 }

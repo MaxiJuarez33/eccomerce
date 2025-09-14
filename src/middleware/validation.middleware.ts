@@ -1,7 +1,11 @@
-import { Request, Response, NextFunction } from 'express';
-import { validate, ValidationError, getMetadataStorage } from 'class-validator';
 import { plainToClass } from 'class-transformer';
+import { validate, ValidationError, getMetadataStorage } from 'class-validator';
+import { Request, Response, NextFunction } from 'express';
+
+import { log } from '../config';
+
 import { createError } from './error.middleware';
+import { ErrorCode } from '../types/error-codes';
 
 // Helper function to get a list of required fields from a DTO
 function getRequiredFields(instance: any): string[] {
@@ -161,7 +165,7 @@ export function validateQuery<T extends object>(dtoClass: new () => T) {
         
         throw createError.badRequest(
           `Query parameter validation failed: ${missingFieldsMessage}`,
-          'QUERY_VALIDATION_ERROR', 
+          ErrorCode.QUERY_VALIDATION_ERROR, 
           { 
             validationErrors: formattedErrors,
             providedParams: Object.keys(req.query),
@@ -185,12 +189,12 @@ export function validateParams<T extends object>(dtoClass: new () => T) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       // Debug parameter values
-      console.log('Original params:', req.params);
+  log.info('validation params original', { params: req.params });
       
       // Transform plain object to class instance with enableImplicitConversion to handle type conversion (e.g., string to number)
       const dto = plainToClass(dtoClass, req.params, { enableImplicitConversion: true });
       
-      console.log('Transformed params:', dto);
+  log.info('validation params transformed', { params: dto });
       
       // Validate the DTO
       const errors = await validate(dto, {
@@ -205,7 +209,7 @@ export function validateParams<T extends object>(dtoClass: new () => T) {
         
         throw createError.badRequest(
           errorMessage,
-          'PARAM_VALIDATION_ERROR', 
+          ErrorCode.PARAM_VALIDATION_ERROR, 
           { 
             validationErrors: formattedErrors,
             providedParams: Object.keys(req.params),

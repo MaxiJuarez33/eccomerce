@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 // Lightweight env validation script reused at prebuild
 import { z } from 'zod';
 import dotenv from 'dotenv';

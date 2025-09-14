@@ -1,12 +1,17 @@
+import * as path from 'path';
+
 import * as winston from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import * as path from 'path';
-import { EmailTransport } from './email-transport';
+
 import { EmailServiceConfig } from '../services/email/interfaces';
 
+import { EmailTransport } from './email-transport';
+
+
 // Determinar el entorno
-const isDevelopment = process.env.NODE_ENV !== 'production';
+const isTest = process.env.NODE_ENV === 'test';
 const isProduction = process.env.NODE_ENV === 'production';
+const isDevelopment = !isProduction && !isTest; // treat test separately
 
 // Niveles de logging personalizados con colores
 const logLevels = {
@@ -78,30 +83,28 @@ const fileRotateTransport = (filename: string, level?: string) => new DailyRotat
 });
 
 // Configurar transports
-const transports: winston.transport[] = [
-  // Console (siempre activo - Railway captura estos logs)
-  new winston.transports.Console({
-    level: isDevelopment ? 'debug' : 'info', // Más logs en console para Railway
-    format: isDevelopment ? developmentFormat : productionFormat
-  })
-];
+const transports: winston.transport[] = [];
 
-// Solo agregar archivos de log en desarrollo (no en Railway)
+// Always console (adjust level for test to warn to reduce noise)
+transports.push(new winston.transports.Console({
+  level: isTest ? 'warn' : (isDevelopment ? 'debug' : 'info'),
+  format: isDevelopment ? developmentFormat : productionFormat
+}));
+
+// Only add rotating file transports in pure development (exclude test)
 if (isDevelopment) {
   transports.push(
-    // Archivo para todos los logs (solo desarrollo)
     fileRotateTransport('combined'),
-    // Archivo solo para errores y warnings (solo desarrollo)
     fileRotateTransport('error', 'warn'),
-    // Archivo específico para HTTP requests (solo desarrollo)
     fileRotateTransport('http', 'http'),
-    // Archivo específico para aplicación general (solo desarrollo)
     fileRotateTransport('app', 'info')
   );
 }
 
-// Agregar transporte de email para logs críticos si está configurado (TEMPORALMENTE DESACTIVADO PARA TESTING)
-if (false && process.env.RESEND_API_KEY && process.env.NODE_ENV === 'production') {const emailConfig: EmailServiceConfig = {
+// Flag para habilitar email transport (desactivado por defecto)
+const ENABLE_EMAIL_TRANSPORT = process.env.ENABLE_EMAIL_LOGS === 'true';
+// Agregar transporte de email para logs críticos si está configurado
+if (ENABLE_EMAIL_TRANSPORT && process.env.RESEND_API_KEY && process.env.NODE_ENV === 'production') {const emailConfig: EmailServiceConfig = {
     provider: 'resend',
     apiKey: process.env.RESEND_API_KEY,
     fromEmail: process.env.FROM_EMAIL || 'no-reply@cezeta.com',
@@ -132,7 +135,7 @@ const logger = winston.createLogger({
   transports,
   // No salir del proceso en errores
   exitOnError: false,  // Manejar excepciones no capturadas
-  exceptionHandlers: isDevelopment ? [
+  exceptionHandlers: (isDevelopment && !isTest) ? [
     new winston.transports.File({ 
       filename: path.join(logsDir, 'exceptions.log') 
     })
@@ -140,7 +143,7 @@ const logger = winston.createLogger({
     new winston.transports.Console({ format: productionFormat })
   ],
   // Manejar promesas rechazadas  
-  rejectionHandlers: isDevelopment ? [
+  rejectionHandlers: (isDevelopment && !isTest) ? [
     new winston.transports.File({ 
       filename: path.join(logsDir, 'rejections.log') 
     })
@@ -155,15 +158,9 @@ const webhookLogger = winston.createLogger({
   level: 'info',
   transports: isDevelopment ? [
     fileRotateTransport('webhook'),
-    new winston.transports.Console({
-      level: 'debug',
-      format: developmentFormat
-    })
+    new winston.transports.Console({ level: 'debug', format: developmentFormat })
   ] : [
-    new winston.transports.Console({
-      level: 'info',
-      format: productionFormat
-    })
+    new winston.transports.Console({ level: 'info', format: productionFormat })
   ]
 });
 

@@ -1,6 +1,7 @@
 import Transport from 'winston-transport';
-import { ResendEmailService } from '../services/email/resend.service';
+
 import { EmailServiceConfig } from '../services/email/interfaces';
+import { ResendEmailService } from '../services/email/resend.service';
 
 interface EmailTransportOptions extends Transport.TransportStreamOptions {
   emailConfig: EmailServiceConfig;

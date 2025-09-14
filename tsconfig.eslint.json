@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "scripts/**/*",
+    "public/js/**/*",
+    "jest.config.js"
+  ],
+  "exclude": []
+}

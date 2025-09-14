@@ -1,7 +1,7 @@
 module.exports = {
   root: true,
   parser: '@typescript-eslint/parser',
-  parserOptions: { project: ['./tsconfig.json'], tsconfigRootDir: __dirname, sourceType: 'module' },
+  parserOptions: { project: ['./tsconfig.eslint.json'], tsconfigRootDir: __dirname, sourceType: 'module' },
   env: { node: true, es2023: true, jest: true },
   plugins: ['@typescript-eslint','import','unused-imports'],
   extends: [
@@ -11,7 +11,7 @@ module.exports = {
   'plugin:import/typescript',
   'prettier'
   ],
-  settings: { 'import/resolver': { typescript: { project: ['./tsconfig.json'] } } },
+  settings: { 'import/resolver': { typescript: { project: ['./tsconfig.eslint.json'] } } },
   rules: {
   'no-console': ['error', { allow: ['warn','error'] }],
     'unused-imports/no-unused-imports': 'error',

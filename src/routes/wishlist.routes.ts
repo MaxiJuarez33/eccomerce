@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware';
-import { validateDto, validateParams } from '../middleware/validation.middleware';
-import { asyncHandler } from '../middleware/error.middleware';
-import { AddToWishlistDto, WishlistItemParamsDto } from '../dto/wishlist.dto';
+
 import { getWishlist, addToWishlist, removeFromWishlist, clearWishlist } from '../controllers/wishlist.controller';
+import { AddToWishlistDto, WishlistItemParamsDto } from '../dto/wishlist.dto';
+import { authenticate } from '../middleware';
+import { asyncHandler } from '../middleware/error.middleware';
+import { validateDto, validateParams } from '../middleware/validation.middleware';
 
 const router = Router();
 
@@ -15,13 +16,21 @@ const router = Router();
  *     summary: Get wishlist items
  *     security: [{ bearerAuth: [] }]
  *     responses:
- *       200: { description: Wishlist array }
+ *       200:
+ *         description: Wishlist array
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/WishlistResponse' }
  *   delete:
  *     tags: [Wishlist]
  *     summary: Clear wishlist
  *     security: [{ bearerAuth: [] }]
  *     responses:
- *       204: { description: Cleared }
+ *       200:
+ *         description: Cleared
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/WishlistResponse' }
  * /wishlist/items:
  *   post:
  *     tags: [Wishlist]
@@ -36,7 +45,11 @@ const router = Router();
  *             properties:
  *               product_id: { type: string }
  *     responses:
- *       201: { description: Added }
+ *       201:
+ *         description: Added
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/WishlistResponse' }
  * /wishlist/items/{id}:
  *   delete:
  *     tags: [Wishlist]
@@ -48,7 +61,11 @@ const router = Router();
  *         required: true
  *         schema: { type: string }
  *     responses:
- *       204: { description: Removed }
+ *       200:
+ *         description: Removed
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/WishlistResponse' }
  */
 
 // All wishlist routes require authentication

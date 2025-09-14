@@ -3,6 +3,8 @@
  * Integrates with your existing MercadoPago implementation
  */
 
+import { log } from '../config';
+import { createPaymentPreference, getPaymentById } from '../config/mercadopago';
 import { 
   IPaymentProvider,
   PaymentConfig,
@@ -22,8 +24,6 @@ import {
 } from '../interfaces/payment.interface';
 
 // Import your existing MercadoPago functions
-import { createPaymentPreference, getPaymentById, getMerchantOrderById } from '../config/mercadopago';
-import { log } from '../config';
 
 export class MercadoPagoProvider implements IPaymentProvider {
   private config: PaymentConfig | null = null;
@@ -147,12 +147,13 @@ export class MercadoPagoProvider implements IPaymentProvider {
     }
   }
 
-  async refundPayment(request: RefundRequest): Promise<PaymentResponse<RefundResult>> {
+  async refundPayment(_request: RefundRequest): Promise<PaymentResponse<RefundResult>> {
     if (!this.isConfigured()) {
       return this.createErrorResponse('PROVIDER_NOT_CONFIGURED', 'Provider not configured');
     }
 
     try {
+      void _request; // mark parameter as used
       // TODO: Implement refund using MercadoPago refund API
       // For now, return a placeholder
       throw new Error('Refund functionality not yet implemented for MercadoPago');
@@ -186,7 +187,8 @@ export class MercadoPagoProvider implements IPaymentProvider {
     }
   }
 
-  verifyWebhookSignature(payload: string, signature: string): boolean {
+  verifyWebhookSignature(_payload: string, _signature: string): boolean {
+    void _payload; void _signature; // mark parameters as used
     // TODO: Implement MercadoPago webhook signature verification
     // For now, return true (your current implementation might not check signatures)
     return true;

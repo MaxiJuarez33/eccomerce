@@ -1,11 +1,13 @@
 import { Request, Response } from 'express';
+
 import { log } from '../config';
-import { ShippingService } from '../services/shipping.service';
 import { 
   UpdateShippingStatusDTO, 
   OrderShippingInfoDTO,
   ShippingDashboardDTO 
 } from '../dto/shipping.dto';
+import { buildSingleResponse, buildPaginatedResponse } from '../types/domain';
+import { ShippingService } from '../services/shipping.service';
 
 export class ShippingController {
 
@@ -27,10 +29,7 @@ export class ShippingController {
         requestId: req.requestId
       });
 
-      res.json({
-        success: true,
-        data: dashboard
-      });
+      res.json(buildSingleResponse(dashboard));
     } catch (error) {
       log.error('Error getting shipping dashboard', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -73,15 +72,12 @@ export class ShippingController {
           requestId: req.requestId
         });
 
-        res.json({
-          success: true,
-          data: result.orders,
-          pagination: {
-            page: parseInt(page as string),
-            limit: parseInt(limit as string),
-            total: result.total
-          }
-        });
+        res.json(buildPaginatedResponse({
+          data: result.orders as any[],
+          total: result.total,
+          page: parseInt(page as string),
+          limit: parseInt(limit as string)
+        }));
         return;
       }
 
@@ -99,15 +95,12 @@ export class ShippingController {
         requestId: req.requestId
       });
 
-      res.json({
-        success: true,
-        data: result.orders,
-        pagination: {
-          page: parseInt(page as string),
-          limit: parseInt(limit as string),
-          total: result.total
-        }
-      });
+      res.json(buildPaginatedResponse({
+        data: result.orders as any[],
+        total: result.total,
+        page: parseInt(page as string),
+        limit: parseInt(limit as string)
+      }));
     } catch (error) {
       log.error('Error getting orders with shipping info', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -167,10 +160,7 @@ export class ShippingController {
         requestId: req.requestId
       });
 
-      res.json({
-        success: true,
-        data: order
-      });
+      res.json(buildSingleResponse(order));
     } catch (error) {
       log.error('Error getting order shipping info', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -254,11 +244,7 @@ export class ShippingController {
         requestId: req.requestId
       });
 
-      res.json({
-        success: true,
-        data: updatedOrder,
-        message: 'Shipping status updated successfully'
-      });
+      res.json(buildSingleResponse(updatedOrder, 'Shipping status updated successfully'));
     } catch (error) {
       log.error('Error updating shipping status', {
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -296,10 +282,7 @@ export class ShippingController {
         cancelled: [] // Final state
       };
 
-      res.json({
-        success: true,
-        data: transitions
-      });
+      res.json(buildSingleResponse(transitions));
     } catch (error) {
       log.error('Error getting valid status transitions', {
         error: error instanceof Error ? error.message : 'Unknown error',

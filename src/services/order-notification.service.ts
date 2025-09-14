@@ -1,5 +1,6 @@
-import { getOrderEmailService } from './email';
 import { log } from '../config';
+
+import { getOrderEmailService } from './email';
 
 interface BaseOrderInfo {
   order: any; user: any; items: any[]; shippingAddressText: string;

@@ -1,9 +1,10 @@
 import { Router } from 'express';
+
+import * as orderController from '../controllers/order.controller';
+import { CreateOrderDto, OrderParamsDto } from '../dto/order.dto';
 import { authenticate } from '../middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 import { validateDto, validateParams } from '../middleware/validation.middleware';
-import { CreateOrderDto, OrderParamsDto } from '../dto/order.dto';
-import * as orderController from '../controllers/order.controller';
 
 const router = Router();
 
@@ -19,9 +20,7 @@ const router = Router();
  *         description: List of orders
  *         content:
  *           application/json:
- *             schema:
- *               type: array
- *               items: { $ref: '#/components/schemas/Order' }
+ *             schema: { $ref: '#/components/schemas/PaginatedOrders' }
  *       401: { description: Unauthorized }
  *   post:
  *     tags: [Orders]
@@ -37,7 +36,11 @@ const router = Router();
  *               address_id: { type: string }
  *               payment_method: { type: string }
  *     responses:
- *       201: { description: Created }
+ *       201:
+ *         description: Created
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
  *       400: { description: Validation error }
  *       401: { description: Unauthorized }
  * /orders/{id}:
@@ -55,7 +58,7 @@ const router = Router();
  *         description: Order
  *         content:
  *           application/json:
- *             schema: { $ref: '#/components/schemas/Order' }
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
  *       404: { description: Not found }
  *       401: { description: Unauthorized }
  * /orders/{id}/cancel:
@@ -69,7 +72,11 @@ const router = Router();
  *         required: true
  *         schema: { type: string }
  *     responses:
- *       200: { description: Cancelled }
+ *       200:
+ *         description: Cancelled
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
  *       400: { description: Cannot cancel }
  *       404: { description: Not found }
  *       401: { description: Unauthorized }

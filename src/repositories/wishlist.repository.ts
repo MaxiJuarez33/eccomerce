@@ -1,5 +1,6 @@
 import { supabase, log } from '../config';
 import { createError } from '../middleware';
+import { ErrorCode } from '../types/error-codes';
 
 export interface WishlistItemRecord {
   id: number;
@@ -58,12 +59,12 @@ export class WishlistRepository {
   async addItem(userId: number, productId: number) {
     const { data: existing } = await this.exists(userId, productId);
     if (existing) {
-      throw createError.conflict('Product already in wishlist', 'WISHLIST_DUP');
+      throw createError.conflict('Product already in wishlist', ErrorCode.WISHLIST_DUPLICATE_ITEM);
     }
 
     const { data: product, error: productError } = await this.productActive(productId);
     if (productError || !product) {
-      throw createError.notFound('Product not found or inactive', 'PRODUCT_NOT_FOUND');
+      throw createError.notFound('Product not found or inactive', ErrorCode.PRODUCT_NOT_FOUND_OR_INACTIVE);
     }
 
     const { data: wishlistItem, error: insertError } = await supabase
@@ -74,7 +75,7 @@ export class WishlistRepository {
 
     if (insertError) {
       log.error('Error adding item to wishlist', { error: insertError, userId, productId, module: 'wishlist' });
-      throw createError.internal('Error adding product to wishlist', 'WISHLIST_ADD_ERROR');
+      throw createError.internal('Error adding product to wishlist', ErrorCode.WISHLIST_ADD_ERROR);
     }
 
     return wishlistItem;
@@ -89,7 +90,7 @@ export class WishlistRepository {
       .single();
 
     if (fetchError || !existingItem) {
-      throw createError.notFound('Wishlist item not found', 'WISHLIST_ITEM_NOT_FOUND');
+      throw createError.notFound('Wishlist item not found', ErrorCode.WISHLIST_ITEM_NOT_FOUND);
     }
 
     const { error: deleteError } = await supabase
@@ -100,7 +101,7 @@ export class WishlistRepository {
 
     if (deleteError) {
       log.error('Error removing wishlist item', { error: deleteError, userId, wishlistItemId, module: 'wishlist' });
-      throw createError.internal('Error removing product from wishlist', 'WISHLIST_REMOVE_ERROR');
+      throw createError.internal('Error removing product from wishlist', ErrorCode.WISHLIST_REMOVE_ERROR);
     }
 
     return existingItem;
@@ -114,7 +115,7 @@ export class WishlistRepository {
 
     if (deleteError) {
       log.error('Error clearing wishlist', { error: deleteError, userId, module: 'wishlist' });
-      throw createError.internal('Error clearing wishlist', 'WISHLIST_CLEAR_ERROR');
+      throw createError.internal('Error clearing wishlist', ErrorCode.WISHLIST_CLEAR_ERROR);
     }
     return true;
   }

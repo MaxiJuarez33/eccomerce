@@ -4,8 +4,8 @@
   "description": "E-commerce backend API template",
   "main": "dist/server.js",
   "scripts": {
-  "build": "npm run prebuild && tsc",
-  "prebuild": "npm run check-env",
+    "build": "npm run prebuild && tsc",
+    "prebuild": "npm run check-env && npm run lint:conditional",
     "start": "node dist/server.js",
     "dev": "nodemon src/server.ts",
     "test": "jest --runInBand",
@@ -13,12 +13,16 @@
     "test:coverage": "jest --coverage",
     "test:setup-db": "ts-node tests/setup-test-db.ts",
     "test:ci": "npm run test:setup-db && jest --ci --coverage --runInBand",
+    "test:smoke": "jest --runInBand tests/smoke",
     "lint": "eslint --ext .ts src --max-warnings=0",
+    "lint:conditional": "node -e \"process.exit(process.env.SKIP_LINT==='true'?0:1)\" || npm run lint",
     "lint:fix": "eslint --ext .ts src --fix",
     "check-env": "ts-node scripts/check-env.ts",
+    "env:check": "ts-node scripts/validate-env.ts",
     "db:create": "node -r ts-node/register database/create-database.ts",
     "db:migrate": "node -r ts-node/register database/migrate.ts",
-    "db:seed": "node -r ts-node/register database/seed.ts"
+    "db:seed": "node -r ts-node/register database/seed.ts",
+    "release:dry": "node scripts/release-dry-run.cjs"
   },
   "keywords": [
     "ecommerce",

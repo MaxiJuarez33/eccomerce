@@ -16,7 +16,6 @@ import {
   RefundResult,
   WebhookPayload,
   WebhookResult,
-  PaymentStatus,
   Currency,
   PaymentMethod
 } from '../interfaces/payment.interface';
@@ -47,12 +46,13 @@ export class StripeProvider implements IPaymentProvider {
     return this.configured && this.config !== null;
   }
 
-  async createPaymentIntent(data: PaymentIntentData): Promise<PaymentResponse<PaymentIntent>> {
+  async createPaymentIntent(_data: PaymentIntentData): Promise<PaymentResponse<PaymentIntent>> {
     if (!this.isConfigured()) {
       return this.createErrorResponse('PROVIDER_NOT_CONFIGURED', 'Provider not configured');
     }
 
     try {
+      void _data; // mark parameter as used
       // TODO: Implement Stripe payment intent creation
       // const paymentIntent = await stripe.paymentIntents.create({
       //   amount: calculateTotal(data.items),
@@ -93,12 +93,13 @@ export class StripeProvider implements IPaymentProvider {
     }
   }
 
-  async refundPayment(request: RefundRequest): Promise<PaymentResponse<RefundResult>> {
+  async refundPayment(_request: RefundRequest): Promise<PaymentResponse<RefundResult>> {
     if (!this.isConfigured()) {
       return this.createErrorResponse('PROVIDER_NOT_CONFIGURED', 'Provider not configured');
     }
 
     try {
+      void _request; // mark parameter as used
       // TODO: Implement Stripe refund
       // const refund = await stripe.refunds.create({
       //   payment_intent: request.payment_id,
@@ -138,7 +139,8 @@ export class StripeProvider implements IPaymentProvider {
     }
   }
 
-  verifyWebhookSignature(payload: string, signature: string): boolean {
+  verifyWebhookSignature(_payload: string, _signature: string): boolean {
+    void _payload; void _signature; // mark parameters as used
     if (!this.config?.stripeWebhookSecret) {
       return false;
     }
@@ -154,8 +156,9 @@ export class StripeProvider implements IPaymentProvider {
     }
   }
 
-  async processWebhook(payload: WebhookPayload): Promise<WebhookResult> {
+  async processWebhook(_payload: WebhookPayload): Promise<WebhookResult> {
     try {
+      void _payload; // mark parameter as used
       // TODO: Implement Stripe webhook processing
       // Handle different Stripe event types
       

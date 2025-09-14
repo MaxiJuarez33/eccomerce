@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin, optionalAuth, validateDto, validateQuery, validateParams, asyncHandler } from '../middleware';
-import { CreateProductDto, UpdateProductDto, GetProductsQueryDto, ProductParamsDto } from '../dto/product.dto';
+
 import * as productController from '../controllers/product-supabase.controller';
+import { CreateProductDto, UpdateProductDto, GetProductsQueryDto, ProductParamsDto } from '../dto/product.dto';
+import { authenticate, requireAdmin, validateDto, validateQuery, validateParams, asyncHandler } from '../middleware';
 
 const router = Router();
 
@@ -27,13 +28,7 @@ const router = Router();
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 items:
- *                   type: array
- *                   items: { $ref: '#/components/schemas/Product' }
- *                 page: { type: integer }
- *                 total: { type: integer }
+ *               $ref: '#/components/schemas/PaginatedProducts'
  * /products/{id}:
  *   get:
  *     tags: [Products]

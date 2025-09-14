@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware';
+
 import { 
   getAvailableImageFolders, 
   assignImageFolder, 
@@ -12,6 +12,7 @@ import {
   updateProductImageAssignment,
   deleteAllProductImages
 } from '../controllers/image-management.controller';
+import { authenticate, requireAdmin } from '../middleware';
 
 const router = Router();
 

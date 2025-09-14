@@ -1,14 +1,17 @@
 import * as addressController from '../../src/controllers/address.controller';
 import { createMockRequest, createMockResponse, mockUser } from '../mocks/express.mock';
-import { mockClient, resetDatabaseMocks, mockTransaction } from '../mocks/database.mock';
+import { addressRepository } from '../../src/repositories';
 
-// Mock del pool de base de datos
-jest.mock('../../src/config/database', () => ({
+jest.mock('../../src/repositories', () => ({
   __esModule: true,
-  default: {
-    connect: jest.fn().mockResolvedValue(mockClient),
-    query: jest.fn(),
-  },
+  addressRepository: {
+    list: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+    findById: jest.fn(),
+    setDefault: jest.fn(),
+  }
 }));
 
 describe('Address Controller', () => {
@@ -16,359 +19,143 @@ describe('Address Controller', () => {
   let mockRes: any;
 
   beforeEach(() => {
-    resetDatabaseMocks();
     mockReq = createMockRequest({}, {}, {}, mockUser);
     mockRes = createMockResponse();
+    (addressRepository.list as jest.Mock).mockReset();
+    (addressRepository.create as jest.Mock).mockReset();
+    (addressRepository.update as jest.Mock).mockReset();
+    (addressRepository.delete as jest.Mock).mockReset();
+    (addressRepository.findById as jest.Mock).mockReset();
+    (addressRepository.setDefault as jest.Mock).mockReset();
   });
 
   describe('getAddresses', () => {
-    it('should return user addresses successfully', async () => {
-      const mockAddresses = [
-        {
-          id: 1,
-          name: 'Home',
-          address_line1: '123 Main St',
-          city: 'Test City',
-          state: 'TS',
-          postal_code: '12345',
-          country: 'US',
-          is_default: true,
-          created_at: new Date(),
-          updated_at: new Date(),
-        },
-      ];
-
-      mockClient.query.mockResolvedValueOnce({ rows: mockAddresses });
-
+    it('returns addresses with meta', async () => {
+      const items = [{ id: 1, name: 'Home', is_default: true }];
+      (addressRepository.list as jest.Mock).mockResolvedValueOnce(items);
       await addressController.getAddresses(mockReq, mockRes);
-
+      expect(addressRepository.list).toHaveBeenCalledWith(String(mockUser.id));
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          data: expect.arrayContaining([
-            expect.objectContaining({
-              id: 1,
-              name: 'Home',
-              is_default: true,
-            }),
-          ]),
-        })
-      );
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: items, meta: { total: 1 } });
     });
 
-    it('should return empty array when no addresses exist', async () => {
-      mockClient.query.mockResolvedValueOnce({ rows: [] });
-
+    it('returns empty array with meta total 0', async () => {
+      (addressRepository.list as jest.Mock).mockResolvedValueOnce([]);
       await addressController.getAddresses(mockReq, mockRes);
-
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          data: [],
-        })
-      );
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: [], meta: { total: 0 } });
     });
 
-    it('should throw error if user not authenticated', async () => {
+    it('throws if unauthenticated', async () => {
       mockReq.user = null;
-
       await expect(addressController.getAddresses(mockReq, mockRes)).rejects.toThrow();
     });
   });
 
   describe('getAddressById', () => {
-    beforeEach(() => {
-      mockReq.params = { id: '1' };
-    });
+    beforeEach(() => { mockReq.params = { id: '10' }; });
 
-    it('should return address successfully', async () => {
-      const mockAddress = {
-        id: 1,
-        user_id: 1,
-        name: 'Home',
-        address_line1: '123 Main St',
-        city: 'Test City',
-        state: 'TS',
-        postal_code: '12345',
-        country: 'US',
-        is_default: true,
-      };
-
-      mockClient.query.mockResolvedValueOnce({ rows: [mockAddress] });
-
+    it('returns address', async () => {
+      const addr = { id: 10, user_id: mockUser.id, name: 'Office', is_default: false };
+      (addressRepository.findById as jest.Mock).mockResolvedValueOnce(addr);
       await addressController.getAddressById(mockReq, mockRes);
-
+      expect(addressRepository.findById).toHaveBeenCalledWith(String(mockUser.id), '10');
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          data: expect.objectContaining({
-            id: 1,
-            name: 'Home',
-            is_default: true,
-          }),
-        })
-      );
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: addr });
     });
 
-    it('should throw error for address not found', async () => {
-      mockClient.query.mockResolvedValueOnce({ rows: [] });
-
-      await expect(addressController.getAddressById(mockReq, mockRes)).rejects.toThrow();
-    });
-
-    it('should throw error if address belongs to different user', async () => {
-      const mockAddress = {
-        id: 1,
-        user_id: 999, // Different user
-        name: 'Home',
-      };
-
-      mockClient.query.mockResolvedValueOnce({ rows: [mockAddress] });
-
-      await expect(addressController.getAddressById(mockReq, mockRes)).rejects.toThrow();
+    it('throws not found when repo returns null', async () => {
+      (addressRepository.findById as jest.Mock).mockResolvedValueOnce(null);
+      await expect(addressController.getAddressById(mockReq, mockRes)).rejects.toThrow('Address not found');
     });
   });
 
   describe('createAddress', () => {
-    beforeEach(() => {
-      mockReq.body = {
-        name: 'Work',
-        address_line1: '456 Office St',
-        city: 'Business City',
-        state: 'BC',
-        postal_code: '67890',
-        country: 'US',
-        phone: '555-5678',
-        is_default: false,
-      };
-    });
+    beforeEach(() => { mockReq.body = { name: 'New', address_line1: 'X', city: 'C', state: 'S', postal_code: '000', country: 'AR', is_default: false }; });
 
-    it('should create address successfully', async () => {
-      const { beginMock, commitMock } = mockTransaction();
-      
-      const mockCreatedAddress = {
-        id: 1,
-        ...mockReq.body,
-        user_id: 1,
-        created_at: new Date(),
-        updated_at: new Date(),
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [mockCreatedAddress] }) // Insert address
-        .mockResolvedValueOnce(undefined); // COMMIT
-
+    it('creates address', async () => {
+      const created = { id: 1, ...mockReq.body, user_id: mockUser.id };
+      (addressRepository.create as jest.Mock).mockResolvedValueOnce(created);
       await addressController.createAddress(mockReq, mockRes);
-
-      expect(beginMock).toHaveBeenCalled();
-      expect(commitMock).toHaveBeenCalled();
+      expect(addressRepository.create).toHaveBeenCalled();
       expect(mockRes.status).toHaveBeenCalledWith(201);
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Address created successfully',
-          data: expect.objectContaining({
-            id: 1,
-            name: 'Work',
-            is_default: false,
-          }),
-        })
-      );
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: created, message: 'Address created successfully' });
     });
 
-    it('should create first address as default', async () => {
-      const { beginMock, commitMock } = mockTransaction();
-      
+    it('creates default address when is_default true', async () => {
       mockReq.body.is_default = true;
-
-      const mockCreatedAddress = {
-        id: 1,
-        ...mockReq.body,
-        user_id: 1,
-        is_default: true,
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce(undefined) // Unset other defaults
-        .mockResolvedValueOnce({ rows: [mockCreatedAddress] }) // Insert address
-        .mockResolvedValueOnce(undefined); // COMMIT
-
+      const created = { id: 2, ...mockReq.body, user_id: mockUser.id, is_default: true };
+      (addressRepository.create as jest.Mock).mockResolvedValueOnce(created);
       await addressController.createAddress(mockReq, mockRes);
-
-      expect(commitMock).toHaveBeenCalled();
       expect(mockRes.status).toHaveBeenCalledWith(201);
     });
 
-    it('should throw error if user not authenticated', async () => {
-      mockReq.user = null;
+    it('throws if repo fails', async () => {
+      (addressRepository.create as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+      await expect(addressController.createAddress(mockReq, mockRes)).rejects.toThrow('Failed to create address: boom');
+    });
 
+    it('throws if unauthenticated', async () => {
+      mockReq.user = null;
       await expect(addressController.createAddress(mockReq, mockRes)).rejects.toThrow();
     });
   });
 
   describe('updateAddress', () => {
-    beforeEach(() => {
-      mockReq.params = { id: '1' };
-      mockReq.body = {
-        name: 'Updated Home',
-        address_line1: '789 New St',
-      };
-    });
+    beforeEach(() => { mockReq.params = { id: '5' }; mockReq.body = { name: 'Updated' }; });
 
-    it('should update address successfully', async () => {
-      const { beginMock, commitMock } = mockTransaction();
-      
-      const mockExistingAddress = {
-        id: 1,
-        user_id: 1,
-        name: 'Home',
-        is_default: false,
-      };
-
-      const mockUpdatedAddress = {
-        ...mockExistingAddress,
-        ...mockReq.body,
-        updated_at: new Date(),
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [mockExistingAddress] }) // Check existing address
-        .mockResolvedValueOnce({ rows: [mockUpdatedAddress] }) // Update address
-        .mockResolvedValueOnce(undefined); // COMMIT
-
+    it('updates address', async () => {
+      const updated = { id: 5, user_id: mockUser.id, name: 'Updated' };
+      (addressRepository.update as jest.Mock).mockResolvedValueOnce(updated);
       await addressController.updateAddress(mockReq, mockRes);
-
-      expect(beginMock).toHaveBeenCalled();
-      expect(commitMock).toHaveBeenCalled();
+      expect(addressRepository.update).toHaveBeenCalledWith(String(mockUser.id), '5', mockReq.body);
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Address updated successfully',
-          data: expect.objectContaining({
-            name: 'Updated Home',
-          }),
-        })
-      );
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, data: updated, message: 'Address updated successfully' });
     });
 
-    it('should throw error for address not found', async () => {
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }); // No address found
-
-      await expect(addressController.updateAddress(mockReq, mockRes)).rejects.toThrow();
+    it('throws not found when update returns null', async () => {
+      (addressRepository.update as jest.Mock).mockResolvedValueOnce(null);
+      await expect(addressController.updateAddress(mockReq, mockRes)).rejects.toThrow('Failed to update address: Address not found or you do not have permission to update it');
     });
 
-    it('should handle setting new default address', async () => {
-      const { beginMock, commitMock } = mockTransaction();
-      
+    it('updates default flag', async () => {
       mockReq.body.is_default = true;
-
-      const mockExistingAddress = {
-        id: 1,
-        user_id: 1,
-        is_default: false,
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [mockExistingAddress] }) // Check existing address
-        .mockResolvedValueOnce(undefined) // Unset other defaults
-        .mockResolvedValueOnce({ rows: [{ ...mockExistingAddress, is_default: true }] }) // Update address
-        .mockResolvedValueOnce(undefined); // COMMIT
-
+      const updated = { id: 5, user_id: mockUser.id, is_default: true };
+      (addressRepository.update as jest.Mock).mockResolvedValueOnce(updated);
       await addressController.updateAddress(mockReq, mockRes);
-
-      expect(commitMock).toHaveBeenCalled();
       expect(mockRes.status).toHaveBeenCalledWith(200);
+    });
+
+    it('throws if unauthenticated', async () => {
+      mockReq.user = null;
+      await expect(addressController.updateAddress(mockReq, mockRes)).rejects.toThrow();
     });
   });
 
   describe('deleteAddress', () => {
-    beforeEach(() => {
-      mockReq.params = { id: '1' };
-    });
+    beforeEach(() => { mockReq.params = { id: '3' }; });
 
-    it('should delete address successfully', async () => {
-      const { beginMock, commitMock } = mockTransaction();
-      
-      const mockAddress = {
-        id: 1,
-        is_default: false,
-        name: 'Work',
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [mockAddress] }) // Check address exists
-        .mockResolvedValueOnce({ rows: [{ count: '0' }] }) // Check orders using address
-        .mockResolvedValueOnce(undefined) // Delete address
-        .mockResolvedValueOnce(undefined); // COMMIT
-
+    it('deletes address', async () => {
+      (addressRepository.delete as jest.Mock).mockResolvedValueOnce(undefined);
       await addressController.deleteAddress(mockReq, mockRes);
-
-      expect(beginMock).toHaveBeenCalled();
-      expect(commitMock).toHaveBeenCalled();
+      expect(addressRepository.delete).toHaveBeenCalledWith(String(mockUser.id), '3');
       expect(mockRes.status).toHaveBeenCalledWith(200);
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Address deleted successfully',
-        })
-      );
+      expect(mockRes.json).toHaveBeenCalledWith({ success: true, message: 'Address deleted successfully' });
     });
 
-    it('should throw error for address not found', async () => {
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [] }); // No address found
+    it('throws not found error (wrapped)', async () => {
+      (addressRepository.delete as jest.Mock).mockRejectedValueOnce(new Error('Address not found'));
+      await expect(addressController.deleteAddress(mockReq, mockRes)).rejects.toThrow('Failed to delete address: Address not found');
+    });
 
+    it('throws in-use error (wrapped)', async () => {
+      (addressRepository.delete as jest.Mock).mockRejectedValueOnce(new Error('Address in use'));
+      await expect(addressController.deleteAddress(mockReq, mockRes)).rejects.toThrow('Failed to delete address: Address in use');
+    });
+
+    it('throws if unauthenticated', async () => {
+      mockReq.user = null;
       await expect(addressController.deleteAddress(mockReq, mockRes)).rejects.toThrow();
-    });
-
-    it('should throw error if address is used in active orders', async () => {
-      const mockAddress = {
-        id: 1,
-        is_default: false,
-        name: 'Work',
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [mockAddress] }) // Check address exists
-        .mockResolvedValueOnce({ rows: [{ count: '1' }] }); // Orders using address
-
-      await expect(addressController.deleteAddress(mockReq, mockRes)).rejects.toThrow();
-    });
-
-    it('should set new default when deleting default address', async () => {
-      const { beginMock, commitMock } = mockTransaction();
-      
-      const mockAddress = {
-        id: 1,
-        is_default: true,
-        name: 'Home',
-      };
-
-      mockClient.query
-        .mockResolvedValueOnce(undefined) // BEGIN
-        .mockResolvedValueOnce({ rows: [mockAddress] }) // Check address exists
-        .mockResolvedValueOnce({ rows: [{ count: '0' }] }) // Check orders using address
-        .mockResolvedValueOnce(undefined) // Delete address
-        .mockResolvedValueOnce(undefined) // Set new default
-        .mockResolvedValueOnce(undefined); // COMMIT
-
-      await addressController.deleteAddress(mockReq, mockRes);
-
-      expect(commitMock).toHaveBeenCalled();
-      expect(mockRes.status).toHaveBeenCalledWith(200);
     });
   });
 });

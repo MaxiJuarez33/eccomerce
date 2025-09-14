@@ -1,5 +1,5 @@
-import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsInt, IsPositive } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsInt, IsPositive } from 'class-validator';
 
 export class CreateAddressDto {
   @IsOptional()

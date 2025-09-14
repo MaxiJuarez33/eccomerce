@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware';
-import { validateDto, validateQuery, validateParams } from '../middleware/validation.middleware';
-import { asyncHandler } from '../middleware/error.middleware';
-import { CreateCategoryDto, UpdateCategoryDto, GetCategoriesQueryDto, CategoryParamsDto } from '../dto/category.dto';
+
 import * as categoryController from '../controllers/category.controller';
+import { CreateCategoryDto, UpdateCategoryDto, GetCategoriesQueryDto, CategoryParamsDto } from '../dto/category.dto';
+import { authenticate, requireAdmin } from '../middleware';
+import { asyncHandler } from '../middleware/error.middleware';
+import { validateDto, validateQuery, validateParams } from '../middleware/validation.middleware';
 
 const router = Router();
 

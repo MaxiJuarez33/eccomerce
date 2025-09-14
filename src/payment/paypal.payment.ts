@@ -16,7 +16,6 @@ import {
   RefundResult,
   WebhookPayload,
   WebhookResult,
-  PaymentStatus,
   Currency,
   PaymentMethod
 } from '../interfaces/payment.interface';
@@ -46,12 +45,13 @@ export class PayPalProvider implements IPaymentProvider {
     return this.configured && this.config !== null;
   }
 
-  async createPaymentIntent(data: PaymentIntentData): Promise<PaymentResponse<PaymentIntent>> {
+  async createPaymentIntent(_data: PaymentIntentData): Promise<PaymentResponse<PaymentIntent>> {
     if (!this.isConfigured()) {
       return this.createErrorResponse('PROVIDER_NOT_CONFIGURED', 'Provider not configured');
     }
 
     try {
+      void _data; // mark parameter as used
       // TODO: Implement PayPal order creation
       // const request = new paypal.orders.OrdersCreateRequest();
       // request.prefer("return=representation");
@@ -99,12 +99,13 @@ export class PayPalProvider implements IPaymentProvider {
     }
   }
 
-  async refundPayment(request: RefundRequest): Promise<PaymentResponse<RefundResult>> {
+  async refundPayment(_request: RefundRequest): Promise<PaymentResponse<RefundResult>> {
     if (!this.isConfigured()) {
       return this.createErrorResponse('PROVIDER_NOT_CONFIGURED', 'Provider not configured');
     }
 
     try {
+      void _request; // mark parameter as used
       // TODO: Implement PayPal refund
       // const refundRequest = new paypal.payments.CapturesRefundRequest(request.payment_id);
       // refundRequest.requestBody({
@@ -148,8 +149,9 @@ export class PayPalProvider implements IPaymentProvider {
     }
   }
 
-  verifyWebhookSignature(payload: string, signature: string): boolean {
+  verifyWebhookSignature(_payload: string, _signature: string): boolean {
     try {
+      void _payload; void _signature; // mark parameters as used
       // TODO: Implement PayPal webhook signature verification
       // PayPal uses different verification mechanism
       return true;
@@ -160,8 +162,9 @@ export class PayPalProvider implements IPaymentProvider {
     }
   }
 
-  async processWebhook(payload: WebhookPayload): Promise<WebhookResult> {
+  async processWebhook(_payload: WebhookPayload): Promise<WebhookResult> {
     try {
+      void _payload; // mark parameter as used
       // TODO: Implement PayPal webhook processing
       // Handle different PayPal event types
       

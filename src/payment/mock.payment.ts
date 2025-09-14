@@ -265,18 +265,20 @@ export class MockPaymentProvider implements IPaymentProvider {
     };
   }
 
-  verifyWebhookSignature(payload: string, signature: string): boolean {
+  verifyWebhookSignature(_payload: string, _signature: string): boolean {
+    void _payload; void _signature; // mark as used
     // Mock always considers signature valid
     return true;
   }
 
-  async processWebhook(payload: WebhookPayload): Promise<WebhookResult> {
+  async processWebhook(_payload: WebhookPayload): Promise<WebhookResult> {
+    void _payload; // mark as used
     // Mock webhook processing
     await this.sleep(100);
 
     return {
       processed: true,
-      payment_id: payload.data?.id,
+  payment_id: _payload.data?.id,
       action_taken: 'mock_webhook_processed'
     };
   }

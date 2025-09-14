@@ -1,8 +1,10 @@
 // src/middleware/mercadopago-webhook.middleware.ts
-import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
+
+import { Request, Response, NextFunction } from 'express';
+
 import { log } from '../config';
 
 /**

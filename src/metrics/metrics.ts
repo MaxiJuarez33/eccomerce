@@ -1,6 +1,7 @@
-import { CacheService } from '../services';
 import fs from 'fs';
 import path from 'path';
+
+import { CacheService } from '../services';
 
 interface RequestRecord {
   method: string;
@@ -42,7 +43,9 @@ class MetricsRegistry {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
         version = pkg.version || version;
       }
-    } catch {}
+    } catch {
+      // Intentionally ignore errors reading package.json for metrics
+    }
     const cacheStats = CacheService.getStats();
     return {
       service: 'ecommerce-api',

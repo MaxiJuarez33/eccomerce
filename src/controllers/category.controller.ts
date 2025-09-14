@@ -1,10 +1,13 @@
 import { Request, Response } from 'express';
+
 import { supabase, log } from '../config';
-import { createError } from '../middleware';
 import { GetCategoriesQueryDto, CreateCategoryDto, UpdateCategoryDto } from '../dto/category.dto';
-import { ApiResponse } from '../types';
-import { CacheService, CACHE_TIMES, invalidateCache } from '../services';
+import { createError } from '../middleware';
 import { categoryRepository } from '../repositories';
+import { CacheService, CACHE_TIMES, invalidateCache } from '../services';
+import { ApiResponse } from '../types';
+import { ErrorCode } from '../types/error-codes';
+import { CategoryBase, buildPaginatedResponse } from '../types/domain';
 
 // Helper function to generate slug from category name
 const generateSlug = (name: string): string => {
@@ -49,16 +52,12 @@ export const getCategories = async (req: Request, res: Response): Promise<void> 
       log.warn('Could not get categories count', { error: countError, module: 'category' });
     }
 
-    const response: ApiResponse<any> = {
-      success: true,
-      data: categories || [],
-      meta: {
-        total: totalCount || 0,
-        page: pageNum,
-        limit: limitNum,
-        pages: Math.ceil((totalCount || 0) / limitNum)
-      }
-    };    // Almacenar en cache
+    const response = buildPaginatedResponse<CategoryBase>({
+      data: (categories || []) as CategoryBase[],
+      total: totalCount || 0,
+      page: pageNum,
+      limit: limitNum
+    });    // Almacenar en cache
     // Guardar en cache
     CacheService.set(cacheKey, response, CACHE_TIMES.CATEGORIES);
 
@@ -84,9 +83,9 @@ export const getCategoryById = async (req: Request, res: Response): Promise<void
     if (error || !category) {
       throw createError.notFound('Category not found');
     }
-    const response: ApiResponse<any> = {
+    const response: ApiResponse<CategoryBase> = {
       success: true,
-      data: category
+      data: category as CategoryBase
     };
 
     res.json(response);
@@ -113,7 +112,8 @@ export const createCategory = async (req: Request, res: Response): Promise<void>
     // Make slug unique if necessary
     let uniqueSlug = baseSlug;
     let slugCounter = 1;
-    while (true) { // uniqueness check via repository generateUniqueSlug equivalent
+    // Loop to ensure unique slug with explicit safety break instead of constant condition
+    for (;;) {
       const { data: slugCheck, error: slugError } = await supabase.from('categories').select('id').eq('slug', uniqueSlug).single();
       if (slugError && (slugError as any).code !== 'PGRST116') {
         log.error('Error checking slug', { error: slugError });
@@ -122,13 +122,17 @@ export const createCategory = async (req: Request, res: Response): Promise<void>
       if (!slugCheck) break;
       uniqueSlug = `${baseSlug}-${slugCounter}`;
       slugCounter++;
+      if (slugCounter > 50) { // safety guard to avoid infinite loop
+        log.warn('Slug generation loop exceeded 50 attempts', { baseSlug });
+        break;
+      }
     }
-    const category = await categoryRepository.createCategory({ name, description, parent_id } as any);
+  const category = await categoryRepository.createCategory({ name, description, parent_id });
 
-    const response: ApiResponse<any> = {
+    const response: ApiResponse<CategoryBase> = {
       success: true,
       message: 'Category created successfully',
-      data: category
+      data: category as CategoryBase
     };    // Invalidate cache for categories
   invalidateCache.categories();
 
@@ -151,7 +155,7 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
 
     if (categoryError || !existingCategory) {
       console.error('❌ Error finding category:', categoryError);
-      throw createError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
+  throw createError.notFound('Category not found');
     }
 
     // Generate new slug if name is being updated
@@ -162,7 +166,7 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
       // Make slug unique
       let uniqueSlug = baseSlug;
       let slugCounter = 1;
-      while (true) {
+      for (;;) {
         const { data: slugCheck, error: slugError } = await supabase
           .from('categories')
           .select('id')
@@ -178,6 +182,10 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
         if (!slugCheck) break;
         uniqueSlug = `${baseSlug}-${slugCounter}`;
         slugCounter++;
+        if (slugCounter > 50) {
+          log.warn('Slug update loop exceeded 50 attempts', { baseSlug });
+          break;
+        }
       }
       slug = uniqueSlug;
     }
@@ -194,17 +202,17 @@ export const updateCategory = async (req: Request, res: Response): Promise<void>
     }
 
     // Update category
-  const { data: updatedCategory, error: updateError } = await supabase.from('categories').update(updateObject).eq('id', id).select().single();
+  const { data: updatedCategory, error: updateError } = await supabase.from('categories').update(updateObject).eq('id', id).select().single<CategoryBase>();
 
     if (updateError) {
   log.error('Error updating category', { error: updateError, id, module: 'category' });
       throw createError.internal('Error updating category');
     }
 
-    const response: ApiResponse<any> = {
+    const response: ApiResponse<CategoryBase> = {
       success: true,
       message: 'Category updated successfully',
-      data: updatedCategory
+      data: updatedCategory as CategoryBase
     };    // Invalidate cache for categories
   invalidateCache.categories();
 
@@ -225,7 +233,7 @@ export const deleteCategory = async (req: Request, res: Response): Promise<void>
 
     if (categoryError || !existingCategory) {
   log.warn('Category not found for deletion', { error: categoryError, id, module: 'category' });
-      throw createError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
+  throw createError.notFound('Category not found');
     }
 
     // Check if category has products associated with it
@@ -235,7 +243,7 @@ export const deleteCategory = async (req: Request, res: Response): Promise<void>
   log.error('Error checking category usage', { error: productsError, id, module: 'category' });
       throw createError.internal('Error checking category usage');
     }    if (productsUsingCategory && productsUsingCategory.length > 0) {
-      throw createError.badRequest('Cannot delete category that has products associated with it', 'CATEGORY_IN_USE');
+  throw createError.badRequest('Cannot delete category that has products associated with it', ErrorCode.CATEGORY_IN_USE);
     }
 
     // Note: Skipping subcategory check since parent_id column doesn't exist in current schema
@@ -249,7 +257,7 @@ export const deleteCategory = async (req: Request, res: Response): Promise<void>
       throw createError.internal('Error deleting category');
     }
 
-    const response: ApiResponse<any> = {
+    const response: ApiResponse<Pick<CategoryBase,'id'|'name'>> = {
       success: true,
       message: 'Category deleted successfully',
       data: {

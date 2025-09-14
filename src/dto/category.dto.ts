@@ -1,5 +1,5 @@
-import { IsString, IsNotEmpty, IsOptional, IsInt, IsPositive, Min, Max } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { IsString, IsNotEmpty, IsOptional, IsInt, IsPositive, Min, Max } from 'class-validator';
 
 export class CreateCategoryDto {
   @IsString({ message: 'Category name must be a string' })

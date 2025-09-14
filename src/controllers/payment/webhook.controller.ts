@@ -1,13 +1,16 @@
 // src/controllers/payment/webhook.controller.ts
-import { Request, Response } from 'express';
-import { createError } from '../../middleware/error.middleware';
-import { supabase } from '../../config/supabase';
-import { ApiResponse, PaymentStatus, OrderStatus } from '../../types';
-import { getPaymentById, getMerchantOrderById } from '../../config/mercadopago';
-import { orderNotificationService } from '../../services/order-notification.service';
-import { log } from '../../config';
 import fs from 'fs';
 import path from 'path';
+
+import { Request, Response } from 'express';
+
+// Removed unused imports (createError, ApiResponse, OrderStatus) during console->logger migration
+import { log } from '../../config';
+import { getPaymentById, getMerchantOrderById } from '../../config/mercadopago';
+import { supabase } from '../../config/supabase';
+import { orderNotificationService } from '../../services/order-notification.service';
+import { PaymentStatus } from '../../types';
+import { UnifiedWebhookEvent } from '../../types/payment-domain';
 
 // Directorio para logs de webhook - cambiado para evitar reinicio de nodemon
 const logDir = path.join(__dirname, '../../../logs-webhook');
@@ -53,8 +56,9 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
     logWebhookEvent(req.body, 'mercadopago');
   log.webhook('MercadoPago webhook raw body', { body: req.body });
     
-    // MercadoPago puede enviar diferentes estructuras, verificamos y adaptamos
-    let type, data;
+  // MercadoPago puede enviar diferentes estructuras, verificamos y adaptamos
+  let type: string | undefined;
+  let data: { id?: string; [k: string]: any } | undefined;
     
     // MercadoPago puede enviar información en diferentes formatos
     if (req.body.type && req.body.data) {
@@ -76,7 +80,23 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
       return;
     }
     
-  log.webhook('Webhook normalized', { type, data });
+    // Narrowing guard (ya validado arriba que type y data.id existen)
+    const assuredType = type as string;
+    const assuredId = (data as { id: string }).id;
+    const unifiedEvent: UnifiedWebhookEvent = {
+      provider: 'mercadopago',
+      rawBody: req.body,
+      normalized: {
+        type: assuredType,
+        id: assuredId,
+        original: req.body
+      },
+      received_at: new Date().toISOString(),
+      signature: req.headers['x-signature-id'] as string | undefined,
+      headers: req.headers as Record<string, string | string[] | undefined>
+    };
+
+    log.webhook('Webhook normalized', { type: unifiedEvent.normalized.type, id: unifiedEvent.normalized.id });
 
     // Validar que tengamos la información necesaria
     if (!type || !data || !data.id) {
@@ -88,7 +108,7 @@ export const handleMercadoPagoWebhook = async (req: Request, res: Response): Pro
       // Procesar según el tipo de notificación
       if (type === 'payment') {
         // Obtener ID del pago desde la notificación
-        const paymentId = data.id;
+  const paymentId = unifiedEvent.normalized.id;
         
         let payment;
         try {
@@ -308,7 +328,7 @@ async function sendPaymentConfirmationEmail(orderId: string) {
       .single();
 
     if (orderError || !orderData) {
-      console.error(`❌ Could not get order data for email: ${orderError?.message}`);
+      log.error('Could not get order data for email', { orderId, error: orderError });
       return;
     }
 
@@ -319,64 +339,12 @@ async function sendPaymentConfirmationEmail(orderId: string) {
     let shippingAddressText = 'Dirección no disponible';
     if (orderData.shipping_address) {
       shippingAddressText = `${orderData.shipping_address.address_line1}, ${orderData.shipping_address.city}, ${orderData.shipping_address.state}`;
-    }    // Preparar datos del email
-    const orderEmailData = {
-      orderNumber: orderData.order_number,
-      orderId: orderData.id,
-      customerName: `${user.first_name} ${user.last_name}`,customerEmail: user.email,
-      orderDate: new Date(orderData.created_at).toLocaleString('es-AR', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'America/Argentina/Buenos_Aires'
-      }),
-      totalAmount: orderData.total_amount,
-      subtotal: orderData.subtotal,
-      currency: 'ARS',      items: orderItems.map((item: any) => ({
-        name: item.products?.name || 'Producto',
-        quantity: item.quantity,
-        price: item.products?.price || item.unit_price || item.price_at_time || 0,
-        total: item.quantity * (item.products?.price || item.unit_price || item.price_at_time || 0),
-        sku: item.products?.sku || `SKU-${item.product_id}`,
-        image: item.products?.image_folder ? `/images/${item.products.image_folder}/thumbnail.jpg` : undefined
-      })),
-      shippingAmount: orderData.shipping_amount || 0,
-      shippingAddress: shippingAddressText,
-      paymentMethod: orderData.payment_method === 'mercadopago' ? 'MercadoPago' : (orderData.payment_method || 'MercadoPago'),
-      paymentStatus: 'confirmed',
-      supportEmail: 'ventas@cezetasolar.com',
-      companyName: 'Cezeta Solar',
-      shippingThreshold: orderData.shipping_threshold,
-      shippingCost: orderData.shipping_cost
-    };    // Enviar email de forma asíncrona (no-bloqueante)
+    }
+    // Removed unused orderEmailData construction
+    // Enviar email de forma asíncrona (no-bloqueante)
   orderNotificationService.sendPaymentConfirmed(orderData, user, orderItems, shippingAddressText);
 
-    // Enviar notificación de venta al equipo de ventas
-    const salesNotificationData = {
-      orderNumber: orderData.order_number,
-      orderId: orderData.id,
-      orderDate: new Date(orderData.created_at).toLocaleString('es-AR', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'America/Argentina/Buenos_Aires'
-      }),
-      customerName: `${user.first_name} ${user.last_name}`,
-      customerEmail: user.email,
-      customerPhone: user.phone || undefined,      items: orderEmailData.items,
-      subtotal: orderEmailData.subtotal,
-      shippingAmount: orderEmailData.shippingAmount,
-      total: orderEmailData.totalAmount,
-      shippingAddress: orderEmailData.shippingAddress,
-      paymentMethod: orderEmailData.paymentMethod,
-      paymentStatus: 'Confirmado',
-      adminPanelUrl: 'https://cezetasolar.com/admin/',
-      companyName: 'Cezeta Solar'
-    };
+    // Removed unused salesNotificationData object
 
   orderNotificationService.sendSalesNotification(orderData, user, orderItems, shippingAddressText);
 

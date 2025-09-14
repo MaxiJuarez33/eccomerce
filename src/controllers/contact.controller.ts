@@ -1,20 +1,22 @@
 import { Request, Response } from 'express';
+
+import { log } from '../config/logger';
 import { supabase } from '../config/supabase';
-import { createError } from '../middleware/error.middleware';
 import { 
   CreateContactMessageDto, 
   UpdateContactMessageDto,
   GetContactMessagesQueryDto,
   INQUIRY_TYPES 
 } from '../dto/contact.dto';
-import { ApiResponse } from '../types';
 import { AuthenticatedRequest } from '../middleware';
+import { createError } from '../middleware/error.middleware';
 import { getOrderEmailService, ContactEmailData, ContactReplyEmailData } from '../services/email';
+import { ApiResponse } from '../types';
+import { ErrorCode } from '../types/error-codes';
 
 // Crear mensaje de contacto (público - sin autenticación)
 export const createContactMessage = async (req: Request, res: Response): Promise<void> => {
-  console.log('📬 Creating contact message');
-  console.log('Body:', req.body);
+  log.info('Creating contact message', { module: 'contact', bodyKeys: Object.keys(req.body || {}) });
   
   try {
     const {
@@ -41,12 +43,12 @@ export const createContactMessage = async (req: Request, res: Response): Promise
         is_read: false
       })
       .select()
-      .single();    if (error) {
-      console.error('❌ Error creating contact message:', error);
+      .single();
+    if (error) {
+      log.error('Error creating contact message', { module: 'contact', error });
       throw createError.internal('Error creating contact message');
     }
-
-    console.log('✅ Contact message created successfully:', contactMessage.id);    // Preparar datos para los emails
+    log.success('Contact message created successfully', { module: 'contact', id: contactMessage.id });
     const contactEmailData: ContactEmailData = {
       messageId: contactMessage.id.toString(),
       firstName: first_name,
@@ -73,26 +75,26 @@ export const createContactMessage = async (req: Request, res: Response): Promise
     emailService.sendContactNotificationEmail(contactEmailData)
       .then(result => {
         if (result.success) {
-          console.log('✅ Contact notification email sent to sales team');
+          log.email('Contact notification email sent to sales team', { module: 'contact', id: contactMessage.id });
         } else {
-          console.error('❌ Failed to send contact notification email:', result.error);
+          log.error('Failed to send contact notification email', { module: 'contact', id: contactMessage.id, error: result.error });
         }
       })
       .catch(error => {
-        console.error('❌ Error sending contact notification email:', error);
+        log.error('Error sending contact notification email', { module: 'contact', id: contactMessage.id, error });
       });
 
     // Enviar confirmación al cliente (opcional, no crítico)
     emailService.sendContactConfirmationEmail(email, contactEmailData)
       .then(result => {
         if (result.success) {
-          console.log('✅ Contact confirmation email sent to customer');
+          log.email('Contact confirmation email sent to customer', { module: 'contact', id: contactMessage.id });
         } else {
-          console.error('❌ Failed to send contact confirmation email:', result.error);
+          log.error('Failed to send contact confirmation email', { module: 'contact', id: contactMessage.id, error: result.error });
         }
       })
       .catch(error => {
-        console.error('❌ Error sending contact confirmation email:', error);
+        log.error('Error sending contact confirmation email', { module: 'contact', id: contactMessage.id, error });
       });
 
     const response: ApiResponse = {
@@ -110,7 +112,7 @@ export const createContactMessage = async (req: Request, res: Response): Promise
 
     res.status(201).json(response);
   } catch (error) {
-    console.error('❌ Error in createContactMessage:', error);
+    log.error('Error in createContactMessage', error as any);
     throw error;
   }
 };
@@ -118,15 +120,14 @@ export const createContactMessage = async (req: Request, res: Response): Promise
 // Obtener mensajes de contacto (solo admins)
 export const getContactMessages = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
   // Verificar que sea admin
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Access denied. Admin role required.', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Access denied. Admin role required.', ErrorCode.ADMIN_REQUIRED);
   }
 
-  console.log('📬 Getting contact messages');
-  console.log('Query:', req.query);
+  log.info('Getting contact messages', { module: 'contact', query: req.query });
   
   try {
     const { 
@@ -160,7 +161,7 @@ export const getContactMessages = async (req: AuthenticatedRequest, res: Respons
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.error('❌ Error fetching contact messages:', error);
+      log.error('Error fetching contact messages', { module: 'contact', error });
       throw createError.internal('Error fetching contact messages');
     }
 
@@ -180,8 +181,9 @@ export const getContactMessages = async (req: AuthenticatedRequest, res: Respons
     const { count: totalCount, error: countError } = await countQuery;
 
     if (countError) {
-      console.warn('⚠️ Could not get total count:', countError);
-    }    const response: ApiResponse = {
+      log.warn('Could not get total count', { module: 'contact', error: countError });
+    }
+    const response: ApiResponse = {
       success: true,
       data: messages || [],
       meta: {
@@ -194,7 +196,7 @@ export const getContactMessages = async (req: AuthenticatedRequest, res: Respons
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in getContactMessages:', error);
+    log.error('Error in getContactMessages', error as any);
     throw error;
   }
 };
@@ -202,17 +204,17 @@ export const getContactMessages = async (req: AuthenticatedRequest, res: Respons
 // Obtener mensaje específico (solo admins)
 export const getContactMessageById = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Access denied. Admin role required.', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Access denied. Admin role required.', ErrorCode.ADMIN_REQUIRED);
   }
 
   const { id } = req.params;
   
   try {
-    console.log(`📬 Getting contact message ${id}`);
+    log.info('Getting contact message by id', { module: 'contact', id });
 
     const { data: message, error } = await supabase
       .from('contact_messages')
@@ -231,7 +233,7 @@ export const getContactMessageById = async (req: AuthenticatedRequest, res: Resp
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in getContactMessageById:', error);
+    log.error('Error in getContactMessageById', { module: 'contact', id, error });
     throw error;
   }
 };
@@ -239,18 +241,18 @@ export const getContactMessageById = async (req: AuthenticatedRequest, res: Resp
 // Marcar mensaje como leído/no leído (solo admins)
 export const updateContactMessage = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Access denied. Admin role required.', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Access denied. Admin role required.', ErrorCode.ADMIN_REQUIRED);
   }
 
   const { id } = req.params;
   const { is_read, admin_notes }: UpdateContactMessageDto = req.body;
   
   try {
-    console.log(`📬 Updating contact message ${id}`);
+    log.info('Updating contact message', { module: 'contact', id });
 
     // Preparar objeto de actualización solo con campos definidos
     const updateData: any = {
@@ -284,7 +286,7 @@ export const updateContactMessage = async (req: AuthenticatedRequest, res: Respo
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in updateContactMessage:', error);
+    log.error('Error in updateContactMessage', { module: 'contact', id, error });
     throw error;
   }
 };
@@ -305,18 +307,18 @@ export const getInquiryTypes = async (req: Request, res: Response): Promise<void
 // Responder a una consulta de contacto (solo admins)
 export const replyToContactMessage = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   if (!req.user.isAdmin) {
-    throw createError.forbidden('Access denied. Admin role required.', 'ADMIN_REQUIRED');
+    throw createError.forbidden('Access denied. Admin role required.', ErrorCode.ADMIN_REQUIRED);
   }
 
   const { id } = req.params;
   const { reply_message, subject, mark_as_resolved } = req.body;
 
   try {
-    console.log(`📬 Admin ${req.user.email} replying to contact message ${id}`);
+    log.info('Admin replying to contact message', { module: 'contact', id, admin: req.user.email });
 
     // Obtener el mensaje original
     const { data: originalMessage, error: fetchError } = await supabase
@@ -350,9 +352,10 @@ export const replyToContactMessage = async (req: AuthenticatedRequest, res: Resp
       .single();
 
     if (updateError) {
-      console.error('❌ Error updating contact message with reply:', updateError);
+      log.error('Error updating contact message with reply', { module: 'contact', id, error: updateError });
       throw createError.internal('Error saving admin reply');
-    }    // Obtener datos completos del admin
+    }
+    // Obtener datos completos del admin
     const { data: adminUser, error: adminError } = await supabase
       .from('users')
       .select('id, email, first_name, last_name')
@@ -360,7 +363,7 @@ export const replyToContactMessage = async (req: AuthenticatedRequest, res: Resp
       .single();
 
     if (adminError || !adminUser) {
-      console.warn('⚠️ Could not get admin user data:', adminError);
+      log.warn('Could not get admin user data', { module: 'contact', adminId: req.user.id, error: adminError });
     }
 
     // Preparar datos para el email de respuesta
@@ -404,16 +407,16 @@ export const replyToContactMessage = async (req: AuthenticatedRequest, res: Resp
     emailService.sendContactReplyEmail(contactReplyData)
       .then(result => {
         if (result.success) {
-          console.log(`✅ Admin reply email sent to ${originalMessage.email}`);
+          log.email('Admin reply email sent', { module: 'contact', to: originalMessage.email, id });
         } else {
-          console.error(`❌ Failed to send admin reply email: ${result.error}`);
+          log.error('Failed to send admin reply email', { module: 'contact', id, error: result.error });
         }
       })
       .catch(error => {
-        console.error('❌ Error sending admin reply email:', error);
+        log.error('Error sending admin reply email', { module: 'contact', id, error });
       });
 
-    console.log(`✅ Admin reply saved and email sent for message ${id}`);
+    log.success('Admin reply saved and email triggered', { module: 'contact', id });
 
     const response: ApiResponse = {
       success: true,
@@ -429,7 +432,7 @@ export const replyToContactMessage = async (req: AuthenticatedRequest, res: Resp
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('❌ Error in replyToContactMessage:', error);
+    log.error('Error in replyToContactMessage', { module: 'contact', id, error });
     throw error;
   }
 }

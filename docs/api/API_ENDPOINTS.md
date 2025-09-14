@@ -37,7 +37,43 @@
 }
 ```
 
-### 🔒 Seguridad de Autenticación
+### � Formato Unificado de Paginación (Lista de Recursos)
+
+Desde Sept 2025 todas las respuestas paginadas usan el mismo shape:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      /* entidad */
+    }
+  ],
+  "meta": {
+    "total": 125,
+    "page": 2,
+    "limit": 20,
+    "pages": 7
+  }
+}
+```
+
+| Campo   | Descripción                               |
+| ------- | ----------------------------------------- |
+| `total` | Total de registros que cumplen el filtro. |
+| `page`  | Página actual (1-based).                  |
+| `limit` | Tamaño de página solicitado.              |
+| `pages` | Total de páginas (`ceil(total / limit)`). |
+
+Ventajas:
+
+- Consistencia entre productos, categorías y futuros listados.
+- Fácil cache & client-side normalization.
+- Alineado con `buildPaginatedResponse<T>` helper en código (`src/types/domain.ts`).
+
+Breaking Change: Reemplaza campos previos (`pageSize`, `pageCount`) en versiones anteriores (ahora `limit`, `pages`).
+
+### �🔒 Seguridad de Autenticación
 
 **Validación de Usuario Eliminado:**
 

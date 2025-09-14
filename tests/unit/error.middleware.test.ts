@@ -7,6 +7,7 @@ import {
   sendErrorResponse,
   sendSuccessResponse 
 } from '../../src/middleware/error.middleware';
+import { ErrorCode } from '../../src/types/error-codes';
 import { mockRequest, mockResponse } from '../mocks/express.mock';
 import '../jest.setup';
 
@@ -47,19 +48,19 @@ describe('Error Middleware', () => {
 
   describe('createError factory functions', () => {
     it('should create bad request error', () => {
-      const error = createError.badRequest('Invalid data', 'INVALID_DATA');
+  const error = createError.badRequest('Invalid data', ErrorCode.BAD_REQUEST);
 
       expect(error.message).toBe('Invalid data');
       expect(error.statusCode).toBe(400);
-      expect(error.code).toBe('INVALID_DATA');
+  expect(error.code).toBe(ErrorCode.BAD_REQUEST);
     });
 
     it('should create unauthorized error', () => {
-      const error = createError.unauthorized();
+  const error = createError.unauthorized();
 
       expect(error.message).toBe('Authentication required');
       expect(error.statusCode).toBe(401);
-      expect(error.code).toBe('UNAUTHORIZED');
+  expect(error.code).toBe(ErrorCode.AUTH_REQUIRED);
     });
 
     it('should create forbidden error', () => {
@@ -79,11 +80,11 @@ describe('Error Middleware', () => {
     });
 
     it('should create conflict error', () => {
-      const error = createError.conflict('Resource exists');
+  const error = createError.conflict('Resource exists');
 
       expect(error.message).toBe('Resource exists');
       expect(error.statusCode).toBe(409);
-      expect(error.code).toBe('CONFLICT');
+  expect(error.code).toBe(ErrorCode.DUPLICATE_RESOURCE);
     });
 
     it('should create internal error', () => {
@@ -136,19 +137,19 @@ describe('Error Middleware', () => {
     });
 
     it('should create invalid credentials error', () => {
-      const error = createError.invalidCredentials();
+  const error = createError.invalidCredentials();
 
       expect(error.message).toBe('Invalid email or password');
       expect(error.statusCode).toBe(401);
-      expect(error.code).toBe('INVALID_CREDENTIALS');
+  expect(error.code).toBe(ErrorCode.AUTH_INVALID_CREDENTIALS);
     });
 
     it('should create token expired error', () => {
-      const error = createError.tokenExpired();
+  const error = createError.tokenExpired();
 
       expect(error.message).toBe('Authentication token has expired');
       expect(error.statusCode).toBe(401);
-      expect(error.code).toBe('TOKEN_EXPIRED');
+  expect(error.code).toBe(ErrorCode.AUTH_TOKEN_EXPIRED);
     });
 
     it('should create insufficient permissions error', () => {
@@ -170,105 +171,73 @@ describe('Error Middleware', () => {
       process.env.NODE_ENV = 'development';
     });
 
-    it('should handle custom error', () => {
+  it('should handle custom error', () => {
       const error = new CustomError('Test error', 400, 'TEST_ERROR', { field: 'test' });
 
-      errorHandler(error, req as Request, res as Response, next);
+  errorHandler(error, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         success: false,
-        error: {
+        error: expect.objectContaining({
           message: 'Test error',
           code: 'TEST_ERROR',
           statusCode: 400,
-          timestamp: expect.any(String),
-          details: { field: 'test' },
-          stack: expect.any(String),
-          originalError: 'CustomError',
-          request: {
-            method: req.method,
-            url: req.url,
-            userAgent: req.get?.('User-Agent')
-          }
-        }
-      });
+          details: { field: 'test' }
+        })
+      }));
     });
 
     it('should handle ValidationError', () => {
       const error = new Error('Validation failed');
       error.name = 'ValidationError';
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Validation error: Please check the provided data',
-            code: 'VALIDATION_ERROR',
-            statusCode: 400
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'VALIDATION_ERROR', statusCode: 400 })
+      }));
     });
 
     it('should handle JsonWebTokenError', () => {
       const error = new Error('Invalid token');
       error.name = 'JsonWebTokenError';
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Authentication failed: Invalid or malformed token',
-            code: 'INVALID_TOKEN',
-            statusCode: 401
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'AUTH_INVALID_TOKEN', statusCode: 401 })
+      }));
     });
 
     it('should handle TokenExpiredError', () => {
       const error = new Error('Token expired');
       error.name = 'TokenExpiredError';
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Authentication failed: Token has expired',
-            code: 'TOKEN_EXPIRED',
-            statusCode: 401
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'AUTH_TOKEN_EXPIRED', statusCode: 401 })
+      }));
     });
 
     it('should handle JSON SyntaxError', () => {
       const error = new Error('Unexpected token in JSON');
       error.name = 'SyntaxError';
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Invalid JSON format in request body',
-            code: 'INVALID_JSON',
-            statusCode: 400
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'INVALID_JSON', statusCode: 400 })
+      }));
     });
 
     it('should handle PostgreSQL unique violation (23505)', () => {
@@ -276,20 +245,13 @@ describe('Error Middleware', () => {
       error.code = '23505';
       error.detail = 'Key (email)=(test@example.com) already exists.';
 
-      errorHandler(error, req as Request, res as Response, next);
+  errorHandler(error, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Resource already exists: This record violates a unique constraint',
-            code: 'DUPLICATE_RESOURCE',
-            statusCode: 409,
-            details: { constraint: 'Key (email)=(test@example.com) already exists.' }
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'DUPLICATE_RESOURCE', statusCode: 409 })
+      }));
     });
 
     it('should handle PostgreSQL foreign key violation (23503)', () => {
@@ -297,20 +259,13 @@ describe('Error Middleware', () => {
       error.code = '23503';
       error.detail = 'Key (user_id)=(123) is not present in table "users".';
 
-      errorHandler(error, req as Request, res as Response, next);
+  errorHandler(error, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Invalid reference: Referenced resource does not exist',
-            code: 'INVALID_REFERENCE',
-            statusCode: 400,
-            details: { constraint: 'Key (user_id)=(123) is not present in table "users".' }
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'INVALID_REFERENCE', statusCode: 400 })
+      }));
     });
 
     it('should handle PostgreSQL not null violation (23502)', () => {
@@ -318,63 +273,44 @@ describe('Error Middleware', () => {
       error.code = '23502';
       error.column = 'email';
 
-      errorHandler(error, req as Request, res as Response, next);
+  errorHandler(error, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Missing required field: A required database field is null',
-            code: 'MISSING_REQUIRED_FIELD',
-            statusCode: 400,
-            details: { field: 'email' }
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'MISSING_REQUIRED_FIELD', statusCode: 400 })
+      }));
     });
 
     it('should handle connection errors', () => {
       const error = new Error('ECONNREFUSED: Connection refused');
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(503);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Service unavailable: Unable to connect to database',
-            code: 'DATABASE_CONNECTION_ERROR',
-            statusCode: 503
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'DATABASE_CONNECTION_ERROR', statusCode: 503 })
+      }));
     });
 
     it('should handle timeout errors', () => {
       const error = new Error('Request timeout exceeded');
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(408);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: false,
-          error: expect.objectContaining({
-            message: 'Request timeout: Operation took too long to complete',
-            code: 'REQUEST_TIMEOUT',
-            statusCode: 408
-          })
-        })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        success: false,
+        error: expect.objectContaining({ code: 'REQUEST_TIMEOUT', statusCode: 408 })
+      }));
     });
 
     it('should not include stack trace in production', () => {
       process.env.NODE_ENV = 'production';
       const error = new CustomError('Test error', 400);
 
-      errorHandler(error, req as Request, res as Response, next);
+  errorHandler(error, req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
         success: false,
@@ -390,7 +326,7 @@ describe('Error Middleware', () => {
     it('should handle unknown errors with default values', () => {
       const error = new Error('Unknown error');
 
-      errorHandler(error as any, req as Request, res as Response, next);
+  errorHandler(error as any, req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith(

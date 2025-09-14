@@ -4,28 +4,34 @@
  */
 
 import { Request, Response } from 'express';
+
+import { log } from '../../config/logger';
+import { supabase } from '../../config/supabase';
 import { AuthenticatedRequest } from '../../middleware';
 import { createError } from '../../middleware/error.middleware';
-import { paymentService } from '../../services/payment.service';
+import { ErrorCode } from '../../types/error-codes';
 import { PaymentFactory } from '../../payment/payment.factory';
+import { paymentService } from '../../services/payment.service';
 import { ApiResponse } from '../../types';
+import { PaymentInitRequest, RefundRequestBody, ProviderVerificationResult } from '../../types/payment-domain';
+import { signatureVerifier } from '../../payment/webhook-signature';
 
 /**
  * Create payment intent using the payment abstraction layer
  */
 export const createPaymentIntent = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
-  const { order_id } = req.body;
+  const { order_id } = req.body as PaymentInitRequest;
 
   if (!order_id) {
-    throw createError.badRequest('Order ID is required', 'MISSING_ORDER_ID');
+    throw createError.badRequest('Order ID is required', ErrorCode.MISSING_REQUIRED_FIELDS);
   }
 
   try {
-    console.log(`💳 Creating payment intent for order ${order_id} using payment abstraction...`);
+  log.payment('Creating payment intent (abstraction)', { order_id, action: 'create_intent' });
 
     // Initialize payment service if needed
     if (!paymentService.getProvider) {
@@ -34,8 +40,7 @@ export const createPaymentIntent = async (req: AuthenticatedRequest, res: Respon
 
     // Get order data (you might want to use your repository here)
     // For now, I'll use the same logic as your existing controller
-    const { supabase } = require('../config/supabase'); // Temp import
-    
+    // Order lookup
     const { data: order, error: orderError } = await supabase
       .from('orders')
       .select(`
@@ -56,21 +61,21 @@ export const createPaymentIntent = async (req: AuthenticatedRequest, res: Respon
       .single();
 
     if (orderError || !order) {
-      throw createError.notFound('Order not found', 'ORDER_NOT_FOUND');
+      throw createError.notFound('Order not found', ErrorCode.ORDER_NOT_FOUND);
     }
 
     if (order.status !== 'pending') {
-      throw createError.badRequest('Order is not in a valid state for payment', 'INVALID_ORDER_STATE');
+      throw createError.badRequest('Order is not in a valid state for payment', ErrorCode.INVALID_ORDER_STATE);
     }
 
     // Create payment using the abstraction layer
-    const paymentResult = await paymentService.createPaymentFromOrder(order);
+  const paymentResult = await paymentService.createPaymentFromOrder(order);
 
     if (!paymentResult.success) {
-      console.error('❌ Payment creation failed:', paymentResult.error);
+      log.error('Payment creation failed', { order_id, error: paymentResult.error });
       throw createError.internal(
         `Payment creation failed: ${paymentResult.error?.message}`,
-        'PAYMENT_CREATION_FAILED'
+        ErrorCode.PAYMENT_CREATION_FAILED
       );
     }
 
@@ -92,11 +97,11 @@ export const createPaymentIntent = async (req: AuthenticatedRequest, res: Respon
       .single();
 
     if (paymentError) {
-      console.error('❌ Error saving payment record:', paymentError.message);
+      log.error('Error saving payment record', { order_id, error: paymentError });
       throw createError.internal(`Error creating payment record: ${paymentError.message}`);
     }
 
-    console.log(`🎉 Payment intent created successfully: ${paymentIntent.id}`);
+    log.success('Payment intent created', { order_id, payment_intent_id: paymentIntent.id });
 
     const response: ApiResponse = {
       success: true,
@@ -115,7 +120,7 @@ export const createPaymentIntent = async (req: AuthenticatedRequest, res: Respon
     res.status(200).json(response);
 
   } catch (error: any) {
-    console.error('❌ Payment intent creation error:', error);
+    log.error('Payment intent creation error', { order_id, error });
     throw error;
   }
 };
@@ -125,17 +130,17 @@ export const createPaymentIntent = async (req: AuthenticatedRequest, res: Respon
  */
 export const verifyPaymentStatus = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   const { payment_id } = req.params;
 
   if (!payment_id) {
-    throw createError.badRequest('Payment ID is required', 'MISSING_PAYMENT_ID');
+    throw createError.badRequest('Payment ID is required', ErrorCode.MISSING_REQUIRED_FIELDS);
   }
 
   try {
-    console.log(`🔍 Verifying payment status for payment ${payment_id}...`);
+  log.payment('Verifying payment status', { payment_id, action: 'verify_status' });
 
     // Initialize payment service if needed
     if (!paymentService.getProvider) {
@@ -143,22 +148,20 @@ export const verifyPaymentStatus = async (req: AuthenticatedRequest, res: Respon
     }
 
     // Verify payment with provider
-    const verificationResult = await paymentService.verifyPayment(payment_id);
+  const verificationResult = await paymentService.verifyPayment(payment_id);
 
     if (!verificationResult.success) {
-      console.error('❌ Payment verification failed:', verificationResult.error);
+      log.error('Payment verification failed', { payment_id, error: verificationResult.error });
       throw createError.internal(
         `Payment verification failed: ${verificationResult.error?.message}`,
-        'PAYMENT_VERIFICATION_FAILED'
+        ErrorCode.PAYMENT_VERIFICATION_FAILED
       );
     }
 
-    const verification = verificationResult.data!;
+    const verification = verificationResult.data as ProviderVerificationResult; // now strongly typed
 
     // Update payment record in database
-    const { supabase } = require('../config/supabase'); // Temp import
-    
-    const { data: updatedPayment, error: updateError } = await supabase
+    const { error: updateError } = await supabase
       .from('payments')
       .update({
         status: verification.status,
@@ -168,11 +171,10 @@ export const verifyPaymentStatus = async (req: AuthenticatedRequest, res: Respon
       })
       .eq('external_id', payment_id)
       .eq('order_id', verification.external_reference)
-      .select()
-      .single();
+      ;
 
     if (updateError) {
-      console.error('❌ Error updating payment record:', updateError.message);
+      log.error('Error updating payment record during verification', { payment_id, error: updateError });
     }
 
     const response: ApiResponse = {
@@ -195,7 +197,7 @@ export const verifyPaymentStatus = async (req: AuthenticatedRequest, res: Respon
     res.status(200).json(response);
 
   } catch (error: any) {
-    console.error('❌ Payment verification error:', error);
+    log.error('Payment verification error', { payment_id, error });
     throw error;
   }
 };
@@ -205,18 +207,18 @@ export const verifyPaymentStatus = async (req: AuthenticatedRequest, res: Respon
  */
 export const processRefund = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   const { payment_id } = req.params;
-  const { amount, reason } = req.body;
+  const { amount, reason } = req.body as RefundRequestBody;
 
   if (!payment_id) {
-    throw createError.badRequest('Payment ID is required', 'MISSING_PAYMENT_ID');
+    throw createError.badRequest('Payment ID is required', ErrorCode.MISSING_REQUIRED_FIELDS);
   }
 
   try {
-    console.log(`💰 Processing refund for payment ${payment_id}...`);
+  log.payment('Processing refund', { payment_id, amount, action: 'refund' });
 
     // Initialize payment service if needed
     if (!paymentService.getProvider) {
@@ -224,25 +226,26 @@ export const processRefund = async (req: AuthenticatedRequest, res: Response): P
     }
 
     // Process refund with provider
+    const numericAmount = amount === undefined ? undefined : (typeof amount === 'number' ? amount : parseFloat(String(amount)));
+    const allowedReasons = ['duplicate','fraudulent','requested_by_customer','other'] as const;
+    const resolvedReason = (reason && allowedReasons.includes(reason as any) ? reason : 'requested_by_customer') as (typeof allowedReasons)[number];
     const refundResult = await paymentService.refundPayment({
       payment_id,
-      amount: amount ? parseFloat(amount) : undefined,
-      reason: reason || 'requested_by_customer'
+      amount: numericAmount,
+      reason: resolvedReason
     });
 
     if (!refundResult.success) {
-      console.error('❌ Refund processing failed:', refundResult.error);
+      log.error('Refund processing failed', { payment_id, error: refundResult.error });
       throw createError.internal(
         `Refund processing failed: ${refundResult.error?.message}`,
-        'REFUND_PROCESSING_FAILED'
+        ErrorCode.REFUND_PROCESSING_FAILED
       );
     }
 
     const refund = refundResult.data!;
 
     // Update payment record in database
-    const { supabase } = require('../config/supabase'); // Temp import
-    
     const { error: updateError } = await supabase
       .from('payments')
       .update({
@@ -252,7 +255,7 @@ export const processRefund = async (req: AuthenticatedRequest, res: Response): P
       .eq('external_id', payment_id);
 
     if (updateError) {
-      console.error('❌ Error updating payment record for refund:', updateError.message);
+      log.error('Error updating payment record for refund', { payment_id, error: updateError });
     }
 
     // TODO: Also update order status to 'refunded' if needed
@@ -274,7 +277,7 @@ export const processRefund = async (req: AuthenticatedRequest, res: Response): P
     res.status(200).json(response);
 
   } catch (error: any) {
-    console.error('❌ Refund processing error:', error);
+    log.error('Refund processing error', { payment_id, error });
     throw error;
   }
 };
@@ -307,7 +310,7 @@ export const getProviderInfo = async (req: Request, res: Response): Promise<void
     res.status(200).json(response);
 
   } catch (error: any) {
-    console.error('❌ Error getting provider info:', error);
+    log.error('Error getting provider info', { error });
     throw createError.internal('Failed to get provider information');
   }
 };
@@ -317,33 +320,42 @@ export const getProviderInfo = async (req: Request, res: Response): Promise<void
  */
 export const handlePaymentWebhook = async (req: Request, res: Response): Promise<void> => {
   try {
-    console.log('🔔 Payment webhook received via abstraction layer');
+    log.webhook('Payment webhook received (abstraction layer)');
 
-    // Initialize payment service if needed
     if (!paymentService.getProvider) {
       await paymentService.initialize();
     }
 
-    // Get signature from headers (different providers use different headers)
-    const signatureHeader = req.headers['x-signature'] || 
-                           req.headers['stripe-signature'] || 
-                           req.headers['paypal-transmission-sig'];
+    const provider = paymentService.getProviderInfo().name;
+    const signatureHeader = req.headers['x-signature'] || req.headers['stripe-signature'] || req.headers['paypal-transmission-sig'];
     const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+    const rawBody = (req as any).rawBody ? (req as any).rawBody : JSON.stringify(req.body);
 
-    // Process webhook with provider
+    const verification = signatureVerifier.verify({
+      provider,
+      rawBody,
+      headers: req.headers as Record<string, any>,
+      secret: process.env.STRIPE_WEBHOOK_SECRET
+    });
+
+    if (!verification.valid) {
+      log.warn('Webhook signature invalid', { provider, reason: verification.reason });
+      res.status(400).json({ error: 'Invalid webhook signature', reason: verification.reason });
+      return;
+    }
+
     const webhookResult = await paymentService.processWebhook(req.body, signature);
 
     if (!webhookResult.processed) {
-      console.error('❌ Webhook processing failed:', webhookResult.error);
+      log.error('Webhook processing failed', { error: webhookResult.error });
       res.status(400).json({ error: webhookResult.error });
       return;
     }
 
-    console.log('✅ Webhook processed successfully:', webhookResult);
-    res.status(200).json({ received: true, processed: true });
-
+    log.success('Webhook processed successfully', { provider });
+    res.status(200).json({ received: true, processed: true, signature_verified: true });
   } catch (error: any) {
-    console.error('❌ Webhook processing error:', error);
+    log.error('Webhook processing error', { error });
     res.status(500).json({ error: 'Webhook processing failed' });
   }
 };
@@ -355,7 +367,7 @@ export const createTestPayment = async (req: Request, res: Response): Promise<vo
   const { amount = 100 } = req.body;
 
   try {
-    console.log(`🧪 Creating test payment for amount: ${amount}`);
+  log.payment('Creating test payment', { amount, action: 'create_test_payment' });
 
     // Initialize payment service if needed
     if (!paymentService.getProvider) {
@@ -377,7 +389,7 @@ export const createTestPayment = async (req: Request, res: Response): Promise<vo
     res.status(200).json(response);
 
   } catch (error: any) {
-    console.error('❌ Test payment creation error:', error);
+    log.error('Test payment creation error', { amount, error });
     throw error;
   }
 };

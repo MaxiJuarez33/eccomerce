@@ -1,8 +1,8 @@
 import { validate } from 'class-validator';
 import { plainToClass } from 'class-transformer';
-import { AddToCartDto, UpdateCartItemDto, CartItemParamsDto } from '../../src/dto/cart.dto';
+import { AddToCartDto, UpdateCartItemDto } from '../../src/dto/cart.dto';
 import { RegisterDto, LoginDto } from '../../src/dto/auth.dto';
-import { CreateAddressDto, UpdateAddressDto } from '../../src/dto/address.dto';
+// Removed unused CreateAddressDto, UpdateAddressDto imports
 
 describe('DTO Validations', () => {
   describe('AddToCartDto', () => {

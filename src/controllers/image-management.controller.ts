@@ -1,4 +1,6 @@
 import { Request, Response } from 'express';
+
+import { log } from '../config';
 import { supabase } from '../config/supabase';
 import { createError } from '../middleware/error.middleware';
 
@@ -10,13 +12,13 @@ export const getAvailableImageFolders = async (req: Request, res: Response): Pro
       .rpc('get_image_folder_stats');
 
     if (error) {
-      console.error('Error calling get_image_folder_stats RPC:', error);
+      log.error('Error calling get_image_folder_stats RPC', { error });
       throw createError.internal('Error fetching image folder statistics');
     }
 
     // Si la función RPC no está disponible, usaremos consulta manual
     if (!folderStats || folderStats.length === 0) {
-      console.log('RPC function not available, using manual queries');
+  log.warn('RPC function not available, using manual queries');
       
       // Consulta manual como respaldo
       const { data: products, error: productsError } = await supabase
@@ -54,7 +56,7 @@ export const getAvailableImageFolders = async (req: Request, res: Response): Pro
           .like('image_url', `%/${folderName}/%`);
 
         if (imagesError) {
-          console.warn(`Warning: Could not fetch images for folder ${folderName}:`, imagesError);
+          log.warn('Could not fetch images for folder', { folderName, error: imagesError });
         }
 
         const imageCount = images ? images.length : 0;
@@ -98,7 +100,7 @@ export const getAvailableImageFolders = async (req: Request, res: Response): Pro
       }
     });
   } catch (error) {
-    console.error('Error getting image folders:', error);
+    log.error('Error getting image folders', { error });
     throw createError.internal('Error fetching image folders');
   }
 };
@@ -150,7 +152,7 @@ export const assignImageFolder = async (req: Request, res: Response): Promise<vo
       }
     });
   } catch (error) {
-    console.error('Error assigning image folder:', error);
+    log.error('Error assigning image folder', { error, productId: req.params.productId });
     throw error;
   }
 };
@@ -174,7 +176,7 @@ export const getProductsWithoutImages = async (req: Request, res: Response): Pro
       data: products || []
     });
   } catch (error) {
-    console.error('Error getting products without images:', error);
+    log.error('Error getting products without images', { error });
     throw error;
   }
 };
@@ -241,17 +243,17 @@ export const createProductFolder = async (req: Request, res: Response): Promise<
       .eq('product_id', parseInt(productId));
 
     if (deleteError) {
-      console.warn('Warning: Could not delete existing images:', deleteError);
+    log.warn('Could not delete existing images before insert', { productId, error: deleteError });
     }
 
     // Insertar las nuevas imágenes
-    const { data: insertData, error: insertError } = await supabase
+    const { error: insertError } = await supabase
       .from('product_images')
       .insert(imageUrls)
       .select();
 
     if (insertError) {
-      console.error('Supabase insert error:', insertError);
+      log.error('Supabase insert error creating product_images', { error: insertError });
       throw createError.internal(`Error creating product image records: ${insertError.message}`);
     }
       res.json({
@@ -270,7 +272,7 @@ export const createProductFolder = async (req: Request, res: Response): Promise<
       }
     });
   } catch (error) {
-    console.error('Error creating product folder:', error);
+    log.error('Error creating product folder', { error });
     throw error;
   }
 };
@@ -301,7 +303,7 @@ export const checkFolderAvailability = async (req: Request, res: Response): Prom
       }
     });
   } catch (error) {
-    console.error('Error checking folder availability:', error);
+    log.error('Error checking folder availability', { error, folderName: req.params.folderName });
     throw createError.internal('Error checking folder availability');
   }
 };
@@ -345,7 +347,7 @@ export const suggestFolderName = async (req: Request, res: Response): Promise<vo
     let finalName = baseName;
     let counter = 1;
     
-    while (true) {
+    for (;;) {
       const { data: existing } = await supabase
         .from('products')
         .select('id')
@@ -357,7 +359,10 @@ export const suggestFolderName = async (req: Request, res: Response): Promise<vo
       finalName = `${baseName}_${counter}`;
       counter++;
       
-      if (counter > 10) break; // Evitar bucle infinito
+      if (counter > 10) { // safety guard
+        log.warn('Folder name suggestion loop exceeded 10 attempts', { baseName });
+        break;
+      }
     }
       res.json({
       success: true,
@@ -371,7 +376,7 @@ export const suggestFolderName = async (req: Request, res: Response): Promise<vo
       }
     });
   } catch (error) {
-    console.error('Error suggesting folder name:', error);
+    log.error('Error suggesting folder name', { error });
     throw createError.internal('Error suggesting folder name');
   }
 };
@@ -419,7 +424,7 @@ export const unassignImageFolder = async (req: Request, res: Response): Promise<
       }
     });
   } catch (error) {
-    console.error('Error unassigning image folder:', error);
+    log.error('Error unassigning image folder', { error, productId: req.params.productId });
     throw error;
   }
 };
@@ -457,7 +462,7 @@ export const getProductImageAssignments = async (req: Request, res: Response): P
       }
     });
   } catch (error) {
-    console.error('Error getting product image assignments:', error);
+    log.error('Error getting product image assignments', { error });
     throw error;
   }
 };
@@ -526,7 +531,7 @@ export const updateProductImageAssignment = async (req: Request, res: Response):
       }
     });
   } catch (error) {
-    console.error('Error updating product image assignment:', error);
+    log.error('Error updating product image assignment', { error, productId: req.params.productId });
     throw error;
   }
 };
@@ -574,7 +579,7 @@ export const deleteAllProductImages = async (req: Request, res: Response): Promi
       .eq('id', productId);
     
     if (updateError) {
-      console.warn('Warning: Could not clear image_folder:', updateError);
+      log.warn('Could not clear image_folder after deleting images', { productId, error: updateError });
     }
     
     res.json({
@@ -588,7 +593,7 @@ export const deleteAllProductImages = async (req: Request, res: Response): Promi
       }
     });
   } catch (error) {
-    console.error('Error deleting all product images:', error);
+    log.error('Error deleting all product images', { error, productId: req.params.productId });
     throw error;
   }
 };

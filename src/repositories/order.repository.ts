@@ -1,8 +1,9 @@
 import { supabase, log } from '../config';
 import { OrderStatus } from '../types';
+import { DbOrderRow, DbOrderItemRow, DbPaymentRow, DbAddressRow, PaginatedResult } from '../types/db-domain';
 
 export class OrderRepository {
-  async listByUser(userId: string, options: { page?: number; limit?: number; status?: string }) {
+  async listByUser(userId: string, options: { page?: number; limit?: number; status?: string }): Promise<PaginatedResult<DbOrderRow>> {
     const page = options.page || 1;
     const limit = options.limit || 10;
     const offset = (page - 1) * limit;
@@ -41,7 +42,7 @@ export class OrderRepository {
       log.warn('Could not get orders total count', { error: countError, module: 'order', userId });
     }
 
-    return { orders: data || [], total: totalCount || 0, page, limit };
+    return { data: (data || []) as unknown as DbOrderRow[], total: totalCount || 0, page, limit };
   }
 
   async findAdaptiveById(userId: string, id: string) {
@@ -138,7 +139,8 @@ export class OrderRepository {
       }
     ];
 
-    let order: any = null;
+  type AdaptiveOrder = DbOrderRow & { order_items?: Array<DbOrderItemRow & { products?: { id: number; name: string; price?: string | null; image_folder?: string | null } }>; payments?: DbPaymentRow[]; shipping_address?: Partial<DbAddressRow>; billing_address?: Partial<DbAddressRow> };
+  let order: AdaptiveOrder | null = null;
     let successfulQuery: string | null = null;
 
     for (const attempt of queryAttempts) {
@@ -150,9 +152,9 @@ export class OrderRepository {
           .eq('id', id)
           .eq('user_id', userId)
           .single();
-        if (!error && data) {
+          if (!error && data) {
           log.debug('Order query schema succeeded', { module: 'order', attempt: attempt.name, orderId: id });
-          order = data;
+            order = data as unknown as AdaptiveOrder;
           successfulQuery = attempt.name;
           break;
         } else if (error) {
@@ -160,8 +162,9 @@ export class OrderRepository {
         } else {
           log.debug('Order query schema no order found', { module: 'order', attempt: attempt.name, orderId: id });
         }
-      } catch (err: any) {
-        log.error('Unexpected error in order query attempt', { module: 'order', attempt: attempt.name, orderId: id, error: err.message });
+      } catch (err: unknown) {
+        const e = err instanceof Error ? err : new Error('Unknown error in order query attempt');
+        log.error('Unexpected error in order query attempt', { module: 'order', attempt: attempt.name, orderId: id, error: e.message });
       }
     }
 
@@ -189,18 +192,19 @@ export class OrderRepository {
               products (id, name, price, image_folder)
             `)
             .eq('order_id', id);
-          if (!itemsError && orderItems) {
+            if (!itemsError && orderItems && order) {
             log.debug('Fetched order_items separately', { module: 'order', orderId: id, items: orderItems.length });
-            order.order_items = orderItems;
-          } else {
+              order.order_items = orderItems as unknown as AdaptiveOrder['order_items'];
+            } else if (order) {
             log.warn('Unable to fetch order_items separately', { module: 'order', orderId: id, error: itemsError?.message });
             order.order_items = [];
           }
         } else {
           log.debug('Basic order query failed', { module: 'order', orderId: id, error: basicError?.message });
         }
-      } catch (err: any) {
-        log.error('Unexpected error in basic order query', { module: 'order', orderId: id, error: err.message });
+      } catch (err: unknown) {
+        const e = err instanceof Error ? err : new Error('Unknown error in basic order query');
+        log.error('Unexpected error in basic order query', { module: 'order', orderId: id, error: e.message });
       }
     }
 
@@ -208,7 +212,7 @@ export class OrderRepository {
   }
 
   async createOrderWithItems(userId: string, params: {
-    cartItems: any[];
+    cartItems: Array<{ product_id: number; quantity: number; products: { price: number; name: string; sku?: string; image_folder?: string } }>;
     shipping_address_id?: string;
     billing_address_id?: string;
     payment_method?: string;
@@ -217,7 +221,7 @@ export class OrderRepository {
   }) {
     const { cartItems, shipping_address_id, billing_address_id, payment_method, shipping_threshold, shipping_cost } = params;
 
-    const subtotal = cartItems.reduce((sum: number, item: any) => sum + (item.quantity * item.products.price), 0);
+  const subtotal = cartItems.reduce((sum, item) => sum + (item.quantity * item.products.price), 0);
     const currentShippingThreshold = shipping_threshold || 50000;
     const currentShippingCost = shipping_cost || 13000;
     const finalShippingAmount = subtotal < currentShippingThreshold ? currentShippingCost : 0;
@@ -247,14 +251,14 @@ export class OrderRepository {
       throw new Error(`Error creating order: ${orderError.message}`);
     }
 
-    let itemsError: any = null;
+  let itemsError: Error | null = null;
     let successfulSchema: string | null = null;
     log.debug('Creating order items with adaptive schema detection', { module: 'order', orderNumber });
 
     const schemaAttempts = [
       {
         name: 'Schema 1: unit_price + quantity',
-        fields: (item: any) => ({
+  fields: (item: { product_id: number; quantity: number; products: { price: number } }) => ({
           order_id: order.id,
           product_id: item.product_id,
             quantity: item.quantity,
@@ -263,7 +267,7 @@ export class OrderRepository {
       },
       {
         name: 'Schema 2: Completo con unit_price',
-        fields: (item: any) => ({
+  fields: (item: { product_id: number; quantity: number; products: { price: number; name: string; sku?: string } }) => ({
           order_id: order.id,
           product_id: item.product_id,
           quantity: item.quantity,
@@ -275,7 +279,7 @@ export class OrderRepository {
       },
       {
         name: 'Schema 3: price_at_time variant',
-        fields: (item: any) => ({
+  fields: (item: { product_id: number; quantity: number; products: { price: number } }) => ({
           order_id: order.id,
           product_id: item.product_id,
           quantity: item.quantity,
@@ -284,7 +288,7 @@ export class OrderRepository {
       },
       {
         name: 'Schema 4: Completo con price_at_time',
-        fields: (item: any) => ({
+  fields: (item: { product_id: number; quantity: number; products: { price: number; name: string; sku?: string } }) => ({
           order_id: order.id,
           product_id: item.product_id,
           quantity: item.quantity,
@@ -297,7 +301,7 @@ export class OrderRepository {
       },
       {
         name: 'Schema 5: Solo campos básicos',
-        fields: (item: any) => ({
+  fields: (item: { product_id: number; quantity: number }) => ({
           order_id: order.id,
           product_id: item.product_id,
           quantity: item.quantity
@@ -318,9 +322,10 @@ export class OrderRepository {
           log.debug('Order items schema failed', { module: 'order', orderNumber, schema: schema.name, error: attemptError.message });
           itemsError = attemptError;
         }
-      } catch (err: any) {
-        log.error('Unexpected error in order items schema', { module: 'order', orderNumber, schema: schema.name, error: err.message });
-        itemsError = err;
+      } catch (err: unknown) {
+        const e = err instanceof Error ? err : new Error('Unknown error in order items schema');
+        log.error('Unexpected error in order items schema', { module: 'order', orderNumber, schema: schema.name, error: e.message });
+        itemsError = e;
       }
     }
 
@@ -334,9 +339,7 @@ export class OrderRepository {
     return { order, orderNumber, subtotal, totalAmount, finalShippingAmount, currentShippingThreshold, currentShippingCost };
   }
 
-  buildThankYouEmailPayload(order: any, cartItems: any[], ctx: {
-    subtotal: number; totalAmount: number; finalShippingAmount: number; currentShippingThreshold: number; currentShippingCost: number; payment_method?: string;
-  }) {
+  buildThankYouEmailPayload(order: DbOrderRow & { order_number: string; created_at: string; id: number }, cartItems: Array<{ products: { name: string; price: number; sku?: string; image_folder?: string }; quantity: number; product_id: number }>, ctx: { subtotal: number; totalAmount: number; finalShippingAmount: number; currentShippingThreshold: number; currentShippingCost: number; payment_method?: string; }) {
     return {
       orderNumber: order.order_number,
       orderId: order.id,
@@ -368,7 +371,7 @@ export class OrderRepository {
   }
 
 
-  async cancelOrder(userId: string, orderId: string) {
+  async cancelOrder(userId: string, orderId: string): Promise<{ order: DbOrderRow | null; reason: 'NOT_FOUND' | 'IMMUTABLE_STATUS' | null }> {
     // Fetch order to validate ownership and status
     const { data: existing, error: fetchError } = await supabase
       .from('orders')

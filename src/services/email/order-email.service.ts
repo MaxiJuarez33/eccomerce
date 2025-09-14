@@ -1,6 +1,7 @@
-import { IEmailService, OrderEmailData, EmailTemplate, EmailResult, ContactEmailData, ContactReplyEmailData, SalesNotificationEmailData } from './interfaces';
-import { EmailServiceFactory } from './factory';
 import { log } from '../../config';
+
+import { EmailServiceFactory } from './factory';
+import { IEmailService, OrderEmailData, EmailTemplate, EmailResult, ContactEmailData, ContactReplyEmailData, SalesNotificationEmailData } from './interfaces';
 
 /**
  * Servicio de alto nivel para emails de órdenes

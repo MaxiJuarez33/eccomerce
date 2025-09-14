@@ -9,7 +9,7 @@ import { handleMercadoPagoWebhook } from '../../src/controllers/payment/webhook.
 import { supabase } from '../../src/config/supabase';
 import { createPaymentPreference, getPaymentById } from '../../src/config/mercadopago';
 import { AuthenticatedRequest } from '../../src/middleware/auth.middleware';
-import { PaymentStatus, OrderStatus } from '../../src/types';
+import { PaymentStatus } from '../../src/types';
 import { mockRequest, mockResponse, mockAuthenticatedRequest, testUser } from '../mocks/express.mock';
 import '../jest.setup';
 
@@ -20,6 +20,35 @@ jest.mock('fs');
 jest.mock('path');
 
 const mockedSupabase = supabase as jest.Mocked<typeof supabase>;
+
+// Helper to build a selectable mock chain
+function buildSelectSingle(data: any, error: any = null) {
+  return {
+    select: jest.fn().mockReturnValue({
+      eq: jest.fn().mockReturnValue({
+        single: jest.fn().mockResolvedValue({ data, error })
+      })
+    })
+  } as any;
+}
+
+function buildInsertReturning(data: any, error: any = null) {
+  return {
+    insert: jest.fn().mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        single: jest.fn().mockResolvedValue({ data, error })
+      })
+    })
+  } as any;
+}
+
+function buildUpdateAffecting(error: any = null) {
+  return {
+    update: jest.fn().mockReturnValue({
+      eq: jest.fn().mockResolvedValue({ error })
+    })
+  } as any;
+}
 const mockedCreatePaymentPreference = createPaymentPreference as jest.MockedFunction<typeof createPaymentPreference>;
 const mockedGetPaymentById = getPaymentById as jest.MockedFunction<typeof getPaymentById>;
 
@@ -80,16 +109,8 @@ describe('Payment Controllers', () => {
 
     it('should create payment preference successfully', async () => {
       // Mock order fetch
-      mockedSupabase.from.mockReturnValue({
-        select: jest.fn().mockReturnValue({
-          eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
-              data: testOrder,
-              error: null
-            })
-          })
-        })
-      } as any);      // Mock MercadoPago preference creation
+      mockedSupabase.from.mockReturnValue(buildSelectSingle(testOrder));
+      // Mock MercadoPago preference creation
       const mockPreference = {
         id: 'pref_123456',
         init_point: 'https://www.mercadopago.com/mla/checkout/start?pref_id=pref_123456',
@@ -98,34 +119,12 @@ describe('Payment Controllers', () => {
       mockedCreatePaymentPreference.mockResolvedValue(mockPreference);
 
       // Mock payment creation
-      mockedSupabase.from.mockReturnValueOnce({
-        select: jest.fn().mockReturnValue({
-          eq: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
-              data: testOrder,
-              error: null
-            })
-          })
-        })
-      } as any).mockReturnValueOnce({
-        insert: jest.fn().mockReturnValue({
-          select: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
-              data: testPayment,
-              error: null
-            })
-          })
-        })
-      } as any);
+      mockedSupabase.from
+        .mockReturnValueOnce(buildSelectSingle(testOrder))
+        .mockReturnValueOnce(buildInsertReturning(testPayment));
 
       // Mock order update (optional)
-      mockedSupabase.from.mockReturnValueOnce({
-        update: jest.fn().mockReturnValue({
-          eq: jest.fn().mockResolvedValue({
-            error: null
-          })
-        })
-      } as any);
+      mockedSupabase.from.mockReturnValueOnce(buildUpdateAffecting());
 
       await createPaymentPreferenceFromOrder({...authReq, body: req.body} as AuthenticatedRequest, res as Response);
 

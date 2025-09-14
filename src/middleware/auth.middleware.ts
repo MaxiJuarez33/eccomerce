@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from "express";
+
 import { verifyToken, extractTokenFromHeader, supabase } from "../config";
-import { createError } from "."; // from barrel index in middleware
 import { CacheService, CACHE_TIMES } from "../services";
+
+import { createError } from "."; // from barrel index in middleware
+import { ErrorCode } from '../types/error-codes';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -22,7 +25,7 @@ export const authenticate = async (
     const token = extractTokenFromHeader(authHeader);
 
     if (!token) {
-      throw createError.unauthorized("Access token required", "TOKEN_MISSING");
+  throw createError.unauthorized("Access token required", ErrorCode.TOKEN_MISSING);
     }
 
     const decoded = verifyToken(token);
@@ -43,7 +46,7 @@ export const authenticate = async (
       .single();
 
     if (error || !user) {
-      throw createError.unauthorized("User account no longer exists", "USER_NOT_FOUND");
+  throw createError.unauthorized("User account no longer exists", ErrorCode.USER_NOT_FOUND);
     }
 
     // Cachear brevemente (3 minutos o menor TTL específico para USER_DATA)
@@ -65,12 +68,12 @@ export const requireAdmin = async (
 ): Promise<void> => {
   if (!req.user) {
     return next(
-      createError.unauthorized("Authentication required", "AUTH_REQUIRED")
+      createError.unauthorized("Authentication required", ErrorCode.AUTH_REQUIRED)
     );
   }
   if (!req.user.isAdmin) {
     return next(
-      createError.forbidden("Admin access required", "ADMIN_REQUIRED")
+      createError.forbidden("Admin access required", ErrorCode.ADMIN_REQUIRED)
     );
   }
 

@@ -1,4 +1,6 @@
 import dotenv from 'dotenv';
+
+import { log } from './logger';
 import { supabase } from './supabase';
 
 dotenv.config();
@@ -9,29 +11,29 @@ export const databaseType = 'supabase';
 // Function to test Supabase connection
 export async function connectDatabase(): Promise<void> {
   try {
-    console.log('🔌 Testing Supabase connection...');
+     log.debug('Testing Supabase connection', { module: 'database', provider: 'supabase' });
     
     // Test Supabase connection
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('products')
       .select('id')
       .limit(1);
 
     if (error) {
-      console.warn('⚠️ Supabase connection test warning:', error.message);
-      console.log('🚀 Continuing anyway - connection may work in production...');
+      log.warn('Supabase connection test warning', { module: 'database', error: error.message });
+      log.info('Continuing - connection may work in production', { module: 'database' });
     } else {
-      console.log('✅ Supabase database connected successfully');
+      log.success('Supabase database connected successfully', { module: 'database' });
     }
   } catch (error) {
-    console.error('❌ Supabase connection error:', error);
+  log.error('Supabase connection error', { module: 'database', error: (error as Error).message });
     throw error;
   }
 }
 
 // Function to close database connection (not needed for Supabase)
 export async function closeDatabaseConnection(): Promise<void> {
-  console.log('🔌 Supabase client closed (no explicit close needed)');
+  log.debug('Supabase client closed (no explicit close needed)', { module: 'database' });
 }
 
 // Export supabase client as default

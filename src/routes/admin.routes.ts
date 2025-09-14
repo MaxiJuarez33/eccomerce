@@ -1,21 +1,157 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware';
-import { asyncHandler } from '../middleware/error.middleware';
-import { validateDto, validateParams, validateQuery } from '../middleware/validation.middleware';
+
+import * as orderAdminController from '../controllers/order.admin.controller';
 import { 
   GetAllOrdersQueryDto, 
   UpdateOrderStatusDto, 
-  OrderSearchDto,
   OrderStatsQueryDto,
   AdminOrderParamsDto,
-  BulkOrderStatusUpdateDto,
   FullOrderUpdateDto,
   CancelOrderDto
 } from '../dto/order.admin.dto';
 import { UpdateOrderShippingDto } from '../dto/order.dto';
-import * as orderAdminController from '../controllers/order.admin.controller';
+import { authenticate, requireAdmin } from '../middleware';
+import { asyncHandler } from '../middleware/error.middleware';
+import { validateDto, validateParams, validateQuery } from '../middleware/validation.middleware';
 
 const router = Router();
+
+/**
+ * @openapi
+ * /admin/orders:
+ *   get:
+ *     tags: [Admin]
+ *     summary: List all orders with filters (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100 }
+ *       - in: query
+ *         name: status
+ *         schema: { $ref: '#/components/schemas/OrderStatus' }
+ *     responses:
+ *       200:
+ *         description: Paginated orders, admin view
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/PaginatedOrders' }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ * /admin/orders/stats:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Order statistics (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200:
+ *         description: Statistics summary
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrderStatistics' }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ * /admin/orders/{id}:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Get any order by ID (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Order
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ *       404: { description: Not found }
+ * /admin/orders/{id}/status:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Update order status (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Updated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
+ *       400: { description: Invalid transition }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ *       404: { description: Not found }
+ * /admin/orders/{id}/complete:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Update multiple order fields (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Updated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ *       404: { description: Not found }
+ * /admin/orders/{id}/cancel:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Cancel order with message (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Cancelled
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
+ *       400: { description: Cannot cancel }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ *       404: { description: Not found }
+ * /admin/orders/{id}/shipping:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Update shipping details (admin)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Updated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/SingleOrder' }
+ *       401: { description: Unauthorized }
+ *       403: { description: Forbidden }
+ *       404: { description: Not found }
+ */
 
 // All admin routes require authentication and admin privileges
 router.use(authenticate);

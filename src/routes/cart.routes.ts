@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware';
-import { validateDto, validateParams } from '../middleware/validation.middleware';
-import { asyncHandler } from '../middleware/error.middleware';
-import { AddToCartDto, UpdateCartItemDto, CartItemParamsDto } from '../dto/cart.dto';
+
 import { getCart, addToCart, updateCartItem, removeFromCart, clearCart } from '../controllers/cart.controller';
+import { AddToCartDto, UpdateCartItemDto, CartItemParamsDto } from '../dto/cart.dto';
+import { authenticate } from '../middleware';
+import { asyncHandler } from '../middleware/error.middleware';
+import { validateDto, validateParams } from '../middleware/validation.middleware';
 
 const router = Router();
 
@@ -17,12 +18,19 @@ const router = Router();
  *     responses:
  *       200:
  *         description: Cart structure
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CartResponse' }
  *   delete:
  *     tags: [Cart]
  *     summary: Clear cart
  *     security: [{ bearerAuth: [] }]
  *     responses:
- *       204: { description: Cleared }
+ *       200:
+ *         description: Cleared
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CartResponse' }
  * /cart/items:
  *   post:
  *     tags: [Cart]
@@ -38,7 +46,11 @@ const router = Router();
  *               product_id: { type: string }
  *               quantity: { type: integer, minimum: 1 }
  *     responses:
- *       201: { description: Added }
+ *       201:
+ *         description: Added
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CartResponse' }
  * /cart/items/{id}:
  *   put:
  *     tags: [Cart]
@@ -58,7 +70,11 @@ const router = Router();
  *             properties:
  *               quantity: { type: integer, minimum: 1 }
  *     responses:
- *       200: { description: Updated }
+ *       200:
+ *         description: Updated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CartResponse' }
  *   delete:
  *     tags: [Cart]
  *     summary: Remove cart item
@@ -69,7 +85,11 @@ const router = Router();
  *         required: true
  *         schema: { type: string }
  *     responses:
- *       204: { description: Removed }
+ *       200:
+ *         description: Removed
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/CartResponse' }
  */
 
 // All cart routes require authentication

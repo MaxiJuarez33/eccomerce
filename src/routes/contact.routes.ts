@@ -1,15 +1,15 @@
 import { Router } from 'express';
-import { authenticate, requireAdmin } from '../middleware';
-import { asyncHandler } from '../middleware/error.middleware';
-import { validateDto, validateParams } from '../middleware/validation.middleware';
+
+import * as contactController from '../controllers/contact.controller';
 import { 
   CreateContactMessageDto, 
   UpdateContactMessageDto,
-  GetContactMessagesQueryDto,
   ContactMessageParamsDto,
   ReplyContactMessageDto
 } from '../dto/contact.dto';
-import * as contactController from '../controllers/contact.controller';
+import { authenticate, requireAdmin } from '../middleware';
+import { asyncHandler } from '../middleware/error.middleware';
+import { validateDto, validateParams } from '../middleware/validation.middleware';
 
 const router = Router();
 

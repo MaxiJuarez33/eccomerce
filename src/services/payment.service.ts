@@ -2,7 +2,6 @@
  * Payment Service - High-level payment operations using the provider abstraction
  */
 
-import { PaymentFactory } from '../payment/payment.factory';
 import { 
   IPaymentProvider, 
   PaymentConfig,
@@ -14,6 +13,7 @@ import {
   RefundResult,
   PaymentProvider
 } from '../interfaces/payment.interface';
+import { PaymentFactory } from '../payment/payment.factory';
 
 export class PaymentService {
   private provider: IPaymentProvider | null = null;

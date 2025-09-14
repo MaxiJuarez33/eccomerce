@@ -1,5 +1,3 @@
-import { Pool } from 'pg';
-
 export const mockPool = {
   connect: jest.fn(),
   query: jest.fn(),

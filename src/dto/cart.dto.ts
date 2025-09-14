@@ -1,6 +1,6 @@
 
-import { IsInt, IsPositive, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsInt, IsPositive, Min } from 'class-validator';
 
 export class AddToCartDto {
   @Type(() => Number)

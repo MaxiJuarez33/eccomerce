@@ -1,5 +1,7 @@
 import { Resend } from 'resend';
+
 import { log } from '../../config';
+
 import {
   IEmailService,
   SendEmailParams,

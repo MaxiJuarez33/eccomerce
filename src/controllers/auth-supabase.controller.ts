@@ -1,14 +1,16 @@
-import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import { supabase } from '../config/supabase';
-import { createError } from '../middleware/error.middleware';
-import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';
-import { ApiResponse } from '../types';
-import { AuthenticatedRequest } from '../middleware';
+import { Request, Response } from 'express';
+
 import { log } from '../config';
-import { generateToken } from '../config/jwt';
-import { CacheService, CACHE_TIMES } from '../services';
+import { generateToken, generateRefreshToken, verifyRefreshToken } from '../config/jwt';
+import { config } from '../config/env';
+import { supabase } from '../config/supabase';
+import { RegisterDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto';
+import { AuthenticatedRequest } from '../middleware';
+import { createError } from '../middleware/error.middleware';
+import { CacheService } from '../services';
+import { buildSingleResponse } from '../types/domain';
+import { ErrorCode } from '../types/error-codes';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   log.auth('Register attempt started', {
@@ -32,7 +34,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         email,
         error: checkError
       });
-      throw createError.internal('Database error', 'DB_ERROR');
+  throw createError.internal('Database error');
     }
 
     if (existingUser) {
@@ -71,7 +73,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         email,
         error: insertError
       });
-      throw createError.internal('Failed to create user', 'USER_CREATE_ERROR');
+  throw createError.internal('Failed to create user');
     }
 
     log.success('User registered successfully', {
@@ -83,23 +85,17 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     // Generar JWT
   const token = generateToken({ id: newUser.id, email: newUser.email, isAdmin: newUser.is_admin });
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'User registered successfully',
-      data: {
-        user: {
-          id: newUser.id,
-          email: newUser.email,
-          first_name: newUser.first_name,
-          last_name: newUser.last_name,
-          is_admin: newUser.is_admin,
-          created_at: newUser.created_at
-        },
-        token
-      }
-    };
-
-    res.status(201).json(response);
+    res.status(201).json(buildSingleResponse({
+      user: {
+        id: newUser.id,
+        email: newUser.email,
+        first_name: newUser.first_name,
+        last_name: newUser.last_name,
+        is_admin: newUser.is_admin,
+        created_at: newUser.created_at
+      },
+      token
+    }, 'User registered successfully'));
   } catch (error) {
     log.error('Error in register controller', {
       action: 'REGISTER_ERROR',
@@ -173,25 +169,23 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       isAdmin: user.is_admin
     });
 
-    // Generar JWT
-  const token = generateToken({ id: user.id, email: user.email, isAdmin: user.is_admin });
+    // Obtener token_version
+    const { data: versionRow } = await supabase.from('users').select('token_version').eq('id', user.id).single();
+    const tokenVersion = versionRow?.token_version || 0;
+    const token = generateToken({ id: user.id, email: user.email, isAdmin: user.is_admin });
+    const refresh = generateRefreshToken(user.id, tokenVersion, config.jwt.refreshSecret, config.jwt.refreshExpireDays);
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'Login successful',
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          first_name: user.first_name,
-          last_name: user.last_name,
-          is_admin: user.is_admin
-        },
-        token
-      }
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse({
+      user: {
+        id: user.id,
+        email: user.email,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        is_admin: user.is_admin
+      },
+      token,
+      refresh_token: refresh
+    }, 'Login successful'));
   } catch (error) {
     log.error('Error in login controller', {
       action: 'LOGIN_ERROR',
@@ -208,9 +202,53 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+export const refresh = async (req: Request, res: Response): Promise<void> => {
+  const { refresh_token } = req.body || {};
+  if (!refresh_token) {
+    res.status(400).json({ success: false, error: { code: 'MISSING_REFRESH_TOKEN', message: 'Refresh token required' } });
+    return;
+  }
+  try {
+    const decoded = verifyRefreshToken(refresh_token, config.jwt.refreshSecret);
+    // Obtener token_version actual
+    const { data: user, error } = await supabase.from('users').select('id, email, is_admin, token_version').eq('id', decoded.sub).single();
+    if (error || !user) {
+      res.status(401).json({ success: false, error: { code: 'INVALID_REFRESH', message: 'Invalid refresh token' } });
+      return;
+    }
+    if (user.token_version !== decoded.ver) {
+      res.status(401).json({ success: false, error: { code: 'INVALID_REFRESH_VERSION', message: 'Refresh token revoked' } });
+      return;
+    }
+    const access = generateToken({ id: user.id, email: user.email, isAdmin: user.is_admin });
+    const newRefresh = generateRefreshToken(user.id, user.token_version, config.jwt.refreshSecret, config.jwt.refreshExpireDays);
+    res.status(200).json(buildSingleResponse({ token: access, refresh_token: newRefresh }, 'Token refreshed'));
+  } catch (e) {
+    res.status(401).json({ success: false, error: { code: 'INVALID_REFRESH', message: 'Invalid refresh token' } });
+  }
+};
+
+export const logout = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const invalidateAll = req.query.invalidate_all === 'true';
+  if (!req.user) {
+    res.status(401).json({ success: false, error: { code: 'AUTH_REQUIRED', message: 'Not authenticated' } });
+    return;
+  }
+  try {
+    if (invalidateAll) {
+      const { data: row } = await supabase.from('users').select('token_version').eq('id', req.user.id).single();
+      const next = (row?.token_version || 0) + 1;
+      await supabase.from('users').update({ token_version: next }).eq('id', req.user.id);
+    }
+    res.status(200).json(buildSingleResponse({ invalidated: invalidateAll }, 'Logged out'));
+  } catch (e) {
+    res.status(500).json({ success: false, error: { code: 'LOGOUT_ERROR', message: 'Failed to logout' } });
+  }
+};
+
 export const getProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   try {
@@ -222,15 +260,10 @@ export const getProfile = async (req: AuthenticatedRequest, res: Response): Prom
       .single();
 
     if (error || !user) {
-      throw createError.notFound('User not found', 'USER_NOT_FOUND');
+      throw createError.notFound('User not found', ErrorCode.USER_NOT_FOUND);
     }
 
-    const response: ApiResponse = {
-      success: true,
-      data: user
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse(user));
   } catch (error) {
     log.error('Error in getProfile controller', {
       action: 'GET_PROFILE_ERROR',
@@ -243,7 +276,7 @@ export const getProfile = async (req: AuthenticatedRequest, res: Response): Prom
 
 export const updateProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   if (!req.user) {
-    throw createError.unauthorized('User not authenticated', 'AUTH_REQUIRED');
+    throw createError.unauthorized('User not authenticated', ErrorCode.AUTH_REQUIRED);
   }
 
   const { first_name, last_name, phone }: UpdateProfileDto = req.body;
@@ -282,7 +315,7 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
         userId: req.user.id,
         error
       });
-      throw createError.internal('Failed to update profile', 'UPDATE_ERROR');
+  throw createError.internal('Failed to update profile');
     }
 
   // Invalidate user auth cache
@@ -292,13 +325,7 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
       userId: req.user.id
     });
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'Profile updated successfully',
-      data: updatedUser
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse(updatedUser, 'Profile updated successfully'));
   } catch (error) {
     log.error('Error in updateProfile controller', {
       action: 'UPDATE_PROFILE_ERROR',

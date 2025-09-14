@@ -1,5 +1,5 @@
-import { IsString, IsNotEmpty, IsNumber, IsOptional, IsBoolean, IsPositive, Min, Max, IsInt } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { IsString, IsNotEmpty, IsNumber, IsOptional, IsBoolean, IsPositive, Min, Max, IsInt } from 'class-validator';
 
 export class CreateProductDto {
   @IsString({ message: 'Product name must be a string' })

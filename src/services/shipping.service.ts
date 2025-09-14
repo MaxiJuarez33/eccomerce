@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { log } from '../config';
 import { supabase } from '../config/supabase';
 import { 
   UpdateShippingStatusDTO, 
@@ -8,7 +8,6 @@ import {
   ShippingStatus 
 } from '../dto/shipping.dto';
 import { validateStatusTransition } from '../utils/shipping-status.utils';
-import { log } from '../config';
 
 export class ShippingService {
     /**

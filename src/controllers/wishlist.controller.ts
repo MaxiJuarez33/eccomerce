@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
+
 import { log } from '../config';
 import { createError } from '../middleware';
 import { wishlistRepository } from '../repositories';
-import { ApiResponse } from '../types';
+import { buildSingleResponse } from '../types/domain';
 
 /**
  * Obtener la wishlist del usuario autenticado
@@ -23,16 +24,10 @@ export const getWishlist = async (req: Request, res: Response) => {
       throw createError.internal('Error fetching wishlist');
     }
 
-    const response: ApiResponse = {
-      success: true,
-      data: {
-        items: wishlistItems || [],
-        total_items: wishlistItems?.length || 0
-      },
-      message: 'Wishlist retrieved successfully'
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse({
+      items: wishlistItems || [],
+      total_items: wishlistItems?.length || 0
+    }, 'Wishlist retrieved successfully')); 
   } catch (error) {
     log.error('Error in getWishlist', { error, module: 'wishlist' });
     throw error;
@@ -58,13 +53,7 @@ export const addToWishlist = async (req: Request, res: Response) => {
 
   log.success('Product added to wishlist', { module: 'wishlist', userId, product_id });
 
-    const response: ApiResponse = {
-      success: true,
-      data: wishlistItem,
-      message: 'Product added to wishlist successfully'
-    };
-
-    res.status(201).json(response);
+    res.status(201).json(buildSingleResponse(wishlistItem, 'Product added to wishlist successfully'));
   } catch (error) {
     const userId = (req as any).user?.id;
     log.error('Error in addToWishlist', { error, module: 'wishlist', userId });
@@ -94,12 +83,7 @@ export const removeFromWishlist = async (req: Request, res: Response) => {
 
   log.success('Wishlist item removed', { module: 'wishlist', userId, wishlistItemId });
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'Product removed from wishlist successfully'
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse(null, 'Product removed from wishlist successfully'));
   } catch (error) {
     const userId = (req as any).user?.id;
     const wishlistItemId = parseInt(req.params.id);
@@ -125,12 +109,7 @@ export const clearWishlist = async (req: Request, res: Response) => {
 
   log.success('Wishlist cleared', { module: 'wishlist', userId });
 
-    const response: ApiResponse = {
-      success: true,
-      message: 'Wishlist cleared successfully'
-    };
-
-    res.status(200).json(response);
+    res.status(200).json(buildSingleResponse(null, 'Wishlist cleared successfully'));
   } catch (error) {
     const userId = (req as any).user?.id;
     log.error('Error in clearWishlist', { error, module: 'wishlist', userId });

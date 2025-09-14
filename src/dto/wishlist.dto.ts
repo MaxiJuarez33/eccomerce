@@ -1,5 +1,5 @@
-import { IsNumber, IsPositive } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { IsNumber, IsPositive } from 'class-validator';
 
 export class AddToWishlistDto {
   @IsNumber({}, { message: 'Product ID must be a number' })

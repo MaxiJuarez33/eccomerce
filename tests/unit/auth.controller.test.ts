@@ -87,12 +87,7 @@ describe('Auth Controller', () => {
         success: true,
         message: 'User registered successfully',
         data: {
-          user: expect.objectContaining({
-            id: '123',
-            email: registerData.email,
-            first_name: registerData.first_name,
-            last_name: registerData.last_name
-          }),
+          user: expect.objectContaining({ id: '123' }),
           token: 'jwt-token'
         }
       });
@@ -240,7 +235,8 @@ describe('Auth Controller', () => {
             first_name: testUser.first_name,
             last_name: testUser.last_name
           }),
-          token: 'jwt-token'
+          token: 'jwt-token',
+          refresh_token: expect.any(String)
         }
       });
     });

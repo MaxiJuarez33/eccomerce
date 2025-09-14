@@ -1,5 +1,5 @@
-import { IsNumber, IsOptional, IsString, IsPositive, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsNumber, IsOptional, IsString, IsPositive, IsIn } from 'class-validator';
 
 export class CreatePaymentIntentDto {
   @Type(() => Number)

@@ -1,121 +1,209 @@
-# E-commerce Backend API Template
+<br />
 
-API REST construida con Node.js, Express.js, TypeScript y Supabase.
+# E‑Commerce Backend API Template
 
-## 📖 Documentación
+Plantilla profesional para un backend de e‑commerce listo para extender, con enfoque en consistencia, seguridad base y DX rápida.
 
-**[Ver Documentación Completa de la API](docs/api/README.md)**
-**[Guía de Testing Administrativo](docs/api/ADMIN_TESTING_GUIDE.md)**
-**[Reporte de Optimización](docs/OPTIMIZATION_REPORT.md)**
-
-La documentación incluye:
-
-- Descripción detallada de todos los endpoints
-- Formatos JSON para peticiones y respuestas
-- Códigos de error y su manejo
-- Guías de testing CRUD completo
-- Guías específicas para integraciones como MercadoPago
-- Reporte de optimización de dependencias
-
-## 🚀 Características
-
-- **TypeScript** - Tipado estático y desarrollo robusto
-- **Supabase** - Base de datos PostgreSQL gestionada
-- **JWT** - Autenticación y autorización segura
-- **MercadoPago** - Procesamiento de pagos integrado
-- **Class-validator** - Validación de datos con decoradores
-- **Rate limiting** - Protección contra abuso de API
-- **CORS** - Configurado para frontend
-- **Error handling** - Manejo centralizado de errores
-- **Helmet** - Seguridad HTTP mejorada
-- **Morgan** - Logging de requests HTTP
-
-## 📋 Prerrequisitos
-
-- Node.js >= 18
-- npm o yarn
-- Cuenta de Supabase (base de datos)
-- Cuenta de MercadoPago (para pagos)
-- Variables de entorno configuradas (.env)
-
-## 📂 Estructura del Proyecto
-
-```
-├── database/          # Scripts de base de datos
-├── dist/              # Código compilado
-├── docs/              # Documentación
-├── logs/              # Logs generales
-├── logs-webhook/      # Logs específicos de webhooks
-├── src/               # Código fuente
-│   ├── config/        # Configuración de la aplicación
-│   ├── controllers/   # Controladores de la API
-│   ├── middleware/    # Middlewares de Express
-│   ├── routes/        # Rutas de la API
-│   └── types/         # Tipos de TypeScript
-└── tests/             # Scripts de prueba
-```
-
-## ⚡ Instalación Rápida
+## 🏁 Quick Start
 
 ```bash
-# Clonar el repositorio
-git clone
-cd ecommerce-backend
-
-# Instalar dependencias
+git clone <repo>
+cd eccomerce
 npm install
+cp .env.example .env
+npm run env:check   # valida configuración
+npm run dev         # inicia servidor desarrollo
+```
 
-# Configurar variables de entorno
-cp docs/.env.example.mercadopago .env
+API disponible (por defecto): `http://localhost:3000`
 
-# Crear base de datos
-createdb ecommerce_dev
+## 🚀 Features Clave
 
-# Aplicar esquema de base de datos
-psql ecommerce_dev < database/schema.sql
+- Core: Express 5 + TypeScript + Supabase (Postgres)
+- Seguridad: Helmet endurecido, rate limiters granulares, enforcement JSON opcional, sanitización payload
+- Autenticación: JWT + verificación usuario activo + roles admin
+- Pagos: Abstracción multi-proveedor (MercadoPago implementado, Stripe/PayPal placeholders, mock provider)
+- Respuestas Uniformes: `success` / `error` + meta estándar
+- Tipado Dominio: Filas DB (`Db*Row`) + tipos de pago/webhook
+- Testing: Smoke vertical (productos → wishlist → cart → order → payment lifecycle mock)
+- Observabilidad: Logs estructurados + métricas protegidas
+- Validación Entorno: `npm run env:check` con reporte por categoría
 
-## ⚙️ Configuración
+## 📦 Arquitectura (Vista Breve)
 
-La aplicación utiliza varios archivos de configuración en el directorio `src/config/`:
+```
+src/
+  app.ts               # Middleware stack y seguridad
+  server.ts            # Arranque HTTP
+  config/              # Config & env parsing
+  controllers/         # Entrada REST
+  repositories/        # Acceso datos / supabase
+  services/            # Reglas de negocio
+  payment/             # Abstracción proveedores
+  middleware/          # Auth, rate limit, validation
+  types/               # Tipos dominio / errores
+  utils/               # Helpers
+tests/
+  smoke/               # Flujos verticales
+```
 
-- **database.ts** - Conexión a PostgreSQL
-- **jwt.ts** - Configuración de autenticación JWT
-- **mercadopago.ts** - Integración con pasarela de pagos
+## 📖 Documentación Extendida
 
-Consulta el archivo `src/config/README.md` para más detalles sobre la configuración.
+- API General: `docs/api/README.md`
+- Endpoints resumidos: `docs/api/API_ENDPOINTS.md`
+- Códigos de Error: `docs/ERROR_CODES.md`
+- Hardening Seguridad: `docs/SECURITY_HARDENING.md`
+- Pagos UX / MercadoPago: `docs/v2/mercadopago-ux.md`
+- Optimización: `docs/OPTIMIZATION_REPORT.md` (si aplica)
 
-# Ejecutar migraciones (cuando estén disponibles)
+## 📐 Formato de Respuestas
+
+Éxito (recurso único):
+
+```json
+{
+  "success": true,
+  "data": {
+    /* ... */
+  }
+}
+```
+
+Éxito (lista paginada):
+
+```json
+{
+  "success": true,
+  "data": [
+    /* ... */
+  ],
+  "meta": { "page": 1, "limit": 10, "total": 42, "pages": 5 }
+}
+```
+
+Error:
+
+```json
+{ "success": false, "error": { "code": "PRODUCT_NOT_FOUND", "message": "Product not found" } }
+```
+
+## ❗ Códigos de Error
+
+Catálogo completo en `docs/ERROR_CODES.md`.
+Reglas: usar el código más específico, prefijos por dominio (`AUTH_`, `ORDER_`, `PAYMENT_`, `SYSTEM_`).
+
+## ⚙️ Variables de Entorno & Validación
+
+Ejecutar:
+
+```bash
+npm run env:check
+```
+
+Reporte agrupado (core, auth, supabase, urls, email, security, features, payment). Falla (exit≠0) si falta un obligatorio.
+Archivo referencia: `.env.example`.
+
+Claves mínimas producción:
+
+```
+JWT_SECRET (>=32 chars)
+SUPABASE_URL / SUPABASE_API_KEY
+MERCADOPAGO_ACCESS_TOKEN / MERCADOPAGO_PUBLIC_KEY (si provider=mercadopago)
+```
+
+## 🔐 Seguridad (Resumen)
+
+- Helmet endurecido: CSP, ReferrerPolicy, COOP/CORP, Permissions-Policy restrictiva
+- Rate limits: global, auth (dual), products, webhook, contact, cart, metrics
+- Sanitización (prototype pollution) + enforcement JSON opcional
+- Redacción tokens: Authorization ofuscado (4 prefijo / 4 sufijo) en logs
+- Refresh Tokens: flujo implementado (JWT access corto + refresh + `token_version` invalidable)
+- Logout global: incremento `token_version` → invalida refresh previos
+- HSTS opcional: activable vía `ENABLE_HSTS=true` sólo producción tras HTTPS estable
+- security.txt: servido en `/.well-known/security.txt` (contacto configurable)
+- Abstracción verificación firma webhook: capa unificada + stub MercadoPago + HMAC genérico (Stripe placeholder)
+- Métricas protegidas (allowlist + limiter)
+- RLS activa en tablas críticas (`database/optimizations/02-rls-security-policies.sql`)
+  Backlog menor: firma criptográfica real MercadoPago (si soporta header futuro), endpoints OpenAPI refrescados, CSRF (no aplicable API stateless, solo documentar), hashing cost dynamic.
+  Detalle completo: `docs/SECURITY_HARDENING.md`.
+
+## 🧪 Testing
+
+Tipos:
+
+- Unit / Integration (Jest)
+- Smoke vertical (`npm run test:smoke`)
+
+Comandos:
+
+```bash
+npm test
+npm run test:watch
+npm run test:smoke
+```
+
+## 💳 Pagos
+
+Flujo actual: MercadoPago preferencia → webhook normalizado → actualización de estado de orden. Abstracción permite introducir Stripe/PayPal extendiendo fábrica.
+Mock provider para pruebas offline.
+Doc UX: `docs/v2/mercadopago-ux.md`.
+
+## 🚀 Deployment
+
+Prod essentials:
+
+```env
+NODE_ENV=production
+JWT_SECRET=change_me_prod_super_long
+SUPABASE_URL=...
+SUPABASE_API_KEY=...
+PAYMENT_PROVIDER=mercadopago
+MERCADOPAGO_ACCESS_TOKEN=...
+MERCADOPAGO_PUBLIC_KEY=...
+FRONTEND_URL=https://your-frontend
+BACKEND_URL=https://your-backend
+ENFORCE_JSON_CONTENT_TYPE=true
+DISABLE_PERMISSIONS_POLICY=false
+RELAXED_CSP=false
+```
+
+Docker ejemplo:
+
+```dockerfile
+FROM node:18-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+COPY . .
+RUN npm run build
+EXPOSE 3000
+CMD ["npm", "start"]
+```
+
+git clone
 npm run db:migrate
-
-# Ejecutar seeders (opcional)
 npm run db:seed
 
-# Iniciar en modo desarrollo
-npm run dev
+## 🛣️ Roadmap Breve
 
-# Ejecutar pruebas
-npm test
-```
+- Firma webhook MercadoPago fortalecida (si proveedor expone header) / Stripe verificación real
+- OpenAPI: endpoints `/auth/refresh` y `/auth/logout` + webhook docs
+- Tests adicionales: refresh/logout + signature verifier
+- Seed enriquecido / datos demo
+- Hashing adaptable (cost factor dinámico)
+- Alerting/observabilidad externa (APM / uptime)
 
-## ✅ Pruebas
+## 📜 Changelog
 
-El proyecto utiliza Jest para pruebas unitarias y de integración. Las pruebas se ejecutan automáticamente antes de cada build para garantizar la calidad del código.
+Ver `CHANGELOG.md` para historial. Usa `npm run release:dry` para sugerencias semver.
 
-### Ejecutar pruebas
+## � Licencia / Uso
 
-```bash
-# Ejecutar todas las pruebas
-npm test
+Archivo `LICENSE` es placeholder: reemplazar antes de distribución. Guía de contribución en `CONTRIBUTING.md`.
 
-# Ejecutar pruebas en modo watch (durante desarrollo)
-npm run test:watch
+---
 
-# Ejecutar pruebas con reporte de cobertura
-npm run test:coverage
-
-# Configurar base de datos de pruebas y ejecutar pruebas (CI/CD)
-npm run test:ci
-```
+Contribuciones bienvenidas. Ejecuta `npm run env:check` antes de abrir un issue.
 
 ### Estructura de pruebas
 
@@ -156,6 +244,48 @@ MERCADOPAGO_PUBLIC_KEY=TEST-00000000-0000-0000-0000-000000000000
 FRONTEND_URL=http://localhost:4321
 BACKEND_URL=http://localhost:3000
 ```
+
+### Validación Automática de Entorno
+
+Se agregó un validador avanzado que agrupa y verifica las variables críticas antes de build/despliegue.
+
+```bash
+# Ejecutar validación completa (usa scripts/validate-env.ts)
+npm run env:check
+```
+
+Salida esperada (ejemplo):
+
+```
+ENV VALIDATION REPORT
+=====================
+core       : OK
+auth       : OK
+supabase   : OK
+email      : OK
+urls       : OK
+security   : OK
+features   : OK
+payment    : OK
+
+✅ Environment baseline valid
+```
+
+Si alguna categoría muestra FAIL se listarán las variables faltantes / inválidas:
+
+```
+auth       : FAIL
+  - JWT_SECRET :: JWT_SECRET must be at least 32 chars
+```
+
+Reglas clave:
+
+- `JWT_SECRET` mínimo 32 caracteres.
+- `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_PUBLIC_KEY` requeridos si `PAYMENT_PROVIDER=mercadopago`.
+- Claves Stripe / PayPal se exigen sólo cuando el provider corresponde.
+- El build (`npm run build`) sigue usando el script previo `check-env` para compatibilidad; usar `env:check` para diagnóstico completo.
+
+Archivo de referencia actualizado: `.env.example` (incluye comentarios y defaults seguros de desarrollo).
 
 ### Base de Datos
 
@@ -221,6 +351,49 @@ Todas las respuestas siguen este formato:
   }
 }
 ```
+
+## 🧩 Tipos de Fila de Base de Datos (Workstream 5)
+
+Se introdujo el archivo `src/types/db-domain.ts` como fuente de verdad para los tipos que reflejan directamente las filas de la base de datos (salida cruda de Supabase/PostgREST). Objetivos:
+
+- Eliminar usos de `any` en repositorios y controladores clave (productos y órdenes).
+- Clarificar la diferencia entre modelos de dominio enriquecidos y filas persistidas.
+- Facilitar migraciones futuras y refactors de joins adaptativos.
+
+### Principales Interfaces
+
+- `DbProductRow`: representa una fila de `products` (precio como `string` por ser DECIMAL en Postgres).
+- `DbOrderRow`, `DbOrderItemRow`, `DbPaymentRow`: usadas para composición en órdenes y correos.
+- `DbAddressRow`, `DbCategoryRow`, `DbUserRow`: soporte para joins y metadata.
+- `PaginatedResult<T>`: contenedor estándar de paginación usado por repositorios (`data`, `total`, `page`, `limit`).
+
+### Beneficios
+
+- Contratos de retorno estables: los controladores ya no dependen de forma implícita del shape Supabase.
+- Conversión explícita en capa de presentación (por ejemplo, parseo numérico de `price`).
+- Base para validaciones y generación futura de esquemas OpenAPI más precisos.
+
+### Patrón de Uso
+
+Repositorio (`product.repository.ts`):
+
+```ts
+async findMany(filter: ProductFilter): Promise<PaginatedResult<DbProductRow>> { /* ... */ }
+```
+
+Controlador (`product-supabase.controller.ts`):
+
+```ts
+const { data, total } = await productRepository.findMany(params);
+const items = data.map((p) => ({ id: p.id, price: parseFloat(p.price) }));
+```
+
+### Futuro
+
+- Extender tipado a repositorios restantes (categorías, direcciones) reutilizando `PaginatedResult`.
+- Generar automáticamente tipos a partir del esquema SQL (script).
+
+Esta sección documenta formalmente el cierre del Workstream 5 de tipado de repositorios/servicios.
 
 ## 🔐 Autenticación
 

@@ -1,4 +1,4 @@
-import { supabase, log } from '../config';
+import { supabase } from '../config';
 
 export class CartRepository {
   async getUserCartId(userId: string): Promise<string> {

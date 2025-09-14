@@ -36,9 +36,9 @@ import cartRoutes from './routes/cart.routes';
 import categoryRoutes from './routes/category.routes';
 import contactRoutes from './routes/contact.routes';
 import imageManagementRoutes from './routes/image-management.routes';
-import logTestRoutes from './routes/log-test.routes';
 import orderRoutes from './routes/order.routes';
 import paymentRoutes from './routes/payment.routes';
+import paymentAbstractRoutes from './routes/payment-abstract.routes';
 import productRoutes from './routes/product.routes';
 import shippingRoutes from './routes/shipping.routes';
 import wishlistRoutes from './routes/wishlist.routes';
@@ -357,12 +357,15 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/addresses", addressRoutes);
-app.use("/api/payments", paymentRoutes);
+// Multi-provider abstraction (new)
+app.use('/api/payments', paymentAbstractRoutes);
+// Legacy MercadoPago direct controller (kept temporarily)
+app.use('/api/payments-legacy', paymentRoutes);
 app.use("/api/images", imageManagementRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin/shipping", shippingRoutes);
-app.use("/api/test/logs", logTestRoutes); // TEST ROUTES - REMOVE IN PRODUCTION
+// Removed log test routes (were only for internal diagnostics)
 
 // 404 handler
 app.use(notFound);

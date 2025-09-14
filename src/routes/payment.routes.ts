@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+// Legacy MercadoPago-specific routes retained for backward compatibility.
+// New abstraction routes live in payment-abstract.routes.ts
 import * as paymentController from '../controllers/payment/mercadopago.controller';
 import { checkAndUpdatePaymentStatus } from '../controllers/payment/status.controller';
 import { CreatePaymentIntentFromOrderDto, RefundPaymentDto } from '../dto/payment.dto';

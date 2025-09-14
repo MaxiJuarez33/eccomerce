@@ -1,0 +1,1 @@
+Docs folder and legacy files removed. See git diff for details.

@@ -1,5 +1,5 @@
 -- Script para poblar la base de datos de Supabase con datos iniciales
--- Ejecutar DESPUÉS del script supabase-schema.sql
+-- Ejecutar DESPUÉS del script schema.sql
 
 -- Insertar categorías por defecto
 INSERT INTO categories (name, slug, description) VALUES

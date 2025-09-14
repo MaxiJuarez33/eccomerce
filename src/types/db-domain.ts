@@ -1,4 +1,4 @@
-// DB Row Types (derived from supabase-schema.sql) - Workstream 5
+// DB Row Types (derived from schema.sql) - Workstream 5
 
 export interface DbUserRow {
   id: number;
